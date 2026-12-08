@@ -5,10 +5,12 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import software.frisby.web.serial.GenericType;
 import software.frisby.web.serial.jackson.JacksonSerializer;
 import software.frisby.web.server.Server;
 import software.frisby.web.server.ServerConfiguration;
+import software.frisby.web.client.exception.TransportException;
 import software.frisby.web.test.TestLogging;
 import software.frisby.web.test.TestResources;
 import software.frisby.web.test.domain.CreatePersonRequest;
@@ -17,7 +19,13 @@ import software.frisby.web.test.domain.Person;
 import software.frisby.web.test.domain.UploadResult;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
 
@@ -224,6 +232,37 @@ class ClientMultipartTest {
             assertEquals(fileContent.length, response.body().fileSize());
             assertNotNull(response.body().metadata());
             assertEquals("documents", response.body().category());
+        }
+
+        /**
+         * POST with a File-backed part whose source file is deleted after the part is
+         * created but before the request is sent — simulates the file disappearing
+         * between construction and the (possibly retried) transmission of the request.
+         * Exercises {@code MultipartBodyBuilder.openFileStream()}'s
+         * {@code FileNotFoundException} handling.
+         */
+        @Test
+        void fileDeletedBeforeSend_throwsTransportExceptionWrappingFileNotFoundException(
+                @TempDir Path tempDir) throws IOException {
+            Path path = tempDir.resolve("report.pdf");
+            Files.writeString(path, "hello");
+            File file = path.toFile();
+
+            FormData formData = FormData.of(FormPart.file("file", file));
+            assertTrue(file.delete());
+
+            TransportException ex = assertThrows(
+                    TransportException.class,
+                    () -> client.post().path("/upload").body(formData).send(UploadResult.class)
+            );
+
+            Throwable cause = ex.getCause();
+            while (null != cause && !(cause instanceof UncheckedIOException)) {
+                cause = cause.getCause();
+            }
+
+            assertInstanceOf(UncheckedIOException.class, cause);
+            assertInstanceOf(FileNotFoundException.class, cause.getCause());
         }
 
         /**
@@ -463,7 +502,7 @@ class ClientMultipartTest {
      * the {@code acceptJson = false} short-circuit branch.
      * <p>
      * {@code PersonResource} expects JSON for PATCH and returns 415; the tests catch
-     * the resulting {@link exception.HttpResponseException}
+     * the resulting {@link software.frisby.web.client.exception.HttpResponseException}
      * — the goal is to exercise the code path, not the server response.
      */
     @Nested

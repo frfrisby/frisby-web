@@ -60,8 +60,11 @@ import java.util.function.Function;
  * HTTP methods ({@code GET}, {@code HEAD}, {@code DELETE}). Call
  * {@link RetryPolicyBuilder#allowNonIdempotent()} to also consider {@code POST}, {@code PUT},
  * and {@code PATCH} — only do this when you are certain those operations are safe to execute
- * more than once. Requests with a multipart form body are never retried by the built-in
- * policy, because the body is streamed and cannot be replayed after the first attempt.
+ * more than once. Requests with a multipart form body are retried only when every part is
+ * replayable — see {@link FormData#isReplayable()}; a body containing a part created via
+ * {@link FormPart#file(String, java.io.InputStream, String)} (or its {@link MediaType}
+ * overload) is streamed and cannot be replayed after the first attempt, so the built-in
+ * policy never retries it.
  * <p>
  * Custom policies using {@link #of(Function)} have total control and are not subject to
  * these restrictions — the decision is entirely theirs, driven by the {@link RetryContext}

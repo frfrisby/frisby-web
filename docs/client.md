@@ -296,7 +296,7 @@ client.get()
 client.get()
         .path("/reports")
         .header("X-Tenant-Id", tenantId)
-        .header("Accept-Language", "en-US", "fr")   // multi-value
+        .header("Accept-Language", "en-US", "fr")         // multi-value
         .cookie(new HttpCookie("session", sessionToken))
         .send(Report.class);
 ```
@@ -328,20 +328,32 @@ client.post()
         .path("/documents")
         .body(FormData.of(
                 FormPart.json("metadata", metadataObject),
-                FormPart.file("file", fileStream, "report.pdf", MediaType.of("application/pdf"))
+                FormPart.file("file", new File("report.pdf"), MediaType.of("application/pdf"))
         ))
         .send(Document.class);
 ```
 
 The `FormPart` factory methods are:
 
-| Method                                             | Part type                                                    |
-|----------------------------------------------------|--------------------------------------------------------------|
-| `FormPart.file(name, stream, fileName)`            | File stream; `Content-Type` guessed from extension           |
-| `FormPart.file(name, stream, fileName, mediaType)` | File stream; explicit `Content-Type`                         |
-| `FormPart.json(name, body)`                        | Object serialized to JSON by the configured `JsonSerializer` |
-| `FormPart.text(name, value)`                       | Plain string; `Content-Type: text/plain`                     |
-| `FormPart.entity(name, content, mediaType)`        | Pre-serialized string with explicit `Content-Type`           |
+| Method                                             | Part type                                                           |
+|----------------------------------------------------|---------------------------------------------------------------------|
+| `FormPart.file(name, file)`                        | Local `File`; `Content-Type` guessed from extension; retryable      |
+| `FormPart.file(name, file, mediaType)`             | Local `File`; explicit `Content-Type`; retryable                    |
+| `FormPart.file(name, file, fileName)`              | Local `File`, renamed in-flight; `Content-Type` guessed; retryable  |
+| `FormPart.file(name, file, fileName, mediaType)`   | Local `File`, renamed in-flight; explicit `Content-Type`; retryable |
+| `FormPart.file(name, stream, fileName)`            | File stream; `Content-Type` guessed from extension; never retried   |
+| `FormPart.file(name, stream, fileName, mediaType)` | File stream; explicit `Content-Type`; never retried                 |
+| `FormPart.json(name, body)`                        | Object serialized to JSON by the configured `JsonSerializer`        |
+| `FormPart.text(name, value)`                       | Plain string; `Content-Type: text/plain`                            |
+| `FormPart.entity(name, content, mediaType)`        | Pre-serialized string with explicit `Content-Type`                  |
+
+File-backed parts (`FormPart.file(name, file, ...)`) open a fresh stream from the file on
+every request attempt, so a `FormData` built only from file-backed and/or scalar
+(`json`/`text`/`entity`) parts is eligible for automatic retry. The file must exist, be a
+regular file, and be readable when the part is created, and must remain so for the
+lifetime of any retries. A single stream-backed part (`FormPart.file(name, stream, ...)`)
+makes the entire `FormData` ineligible, since the stream can only be read once — see
+`FormData.isReplayable()` and [Idempotency and multipart](#idempotency-and-multipart).
 
 ### URL-encoded form
 
@@ -368,8 +380,8 @@ HttpResponse<User> response = client.get()
         .path("/users/{id}", "id", userId)
         .send(User.class);
 
-int status = response.statusCode();   // 200
-User user  = response.body();         // deserialized
+int status = response.statusCode();  // 200
+User user  = response.body();        // deserialized
 ```
 
 ### Generic response types
@@ -553,14 +565,14 @@ ClientCredentialsSecurityProvider oauth2 =
         ClientCredentialsSecurityProvider.builder()
                 .tokenEndpoint(URI.create("https://auth.example.com/oauth2/token"))
                 .credentials(ClientCredentials.of("my-client-id", "my-client-secret"))
-                .serializer(myJsonSerializer)                // required
-                .scope("read:orders", "write:orders")        // optional
-                .connectTimeout(Duration.ofSeconds(10))      // optional; default 10 s
-                .requestTimeout(Duration.ofSeconds(30))      // optional; default 30 s
-                .expiryBuffer(Duration.ofSeconds(30))        // optional; default 30 s
-                .basicAuth()                                 // optional; default is body params
-                .sslContext(myCustomSslContext)              // optional
-                .eventListener(myTokenMetricsListener)       // optional
+                .serializer(myJsonSerializer)            // required
+                .scope("read:orders", "write:orders")    // optional
+                .connectTimeout(Duration.ofSeconds(10))  // optional; default 10 s
+                .requestTimeout(Duration.ofSeconds(30))  // optional; default 30 s
+                .expiryBuffer(Duration.ofSeconds(30))    // optional; default 30 s
+                .basicAuth()                             // optional; default is body params
+                .sslContext(myCustomSslContext)          // optional
+                .eventListener(myTokenMetricsListener)   // optional
                 .build();
 
 Client client = Client.builder()
@@ -582,7 +594,7 @@ ClientCredentialsSecurityProvider.builder()
         .tokenEndpoint(...)
         .credentials(...)
         .serializer(...)
-        .basicAuth()   // Authorization: Basic base64(clientId:clientSecret)
+        .basicAuth()         // Authorization: Basic base64(clientId:clientSecret)
         .build();
 ```
 
@@ -593,7 +605,7 @@ slightly before its actual `expires_in` time, guarding against clock skew and to
 that expire mid-flight.  Tune it for your environment:
 
 ```java
-.expiryBuffer(Duration.ofSeconds(60))   // more conservative for high-latency networks
+.expiryBuffer(Duration.ofSeconds(60))  // more conservative for high-latency networks
 ```
 
 ### Token event listener
@@ -695,7 +707,7 @@ Configuration.builder()
         .logging(ClientLoggingConfiguration.builder()
                 .redactHeaders("x-api-key", "x-internal-token")
                 .redactFields("password", "ssn", "cardNumber")
-                .maxBodySize(4096)   // truncate logged bodies to 4 KB; 0 = suppress bodies
+                .maxBodySize(4096)                               // truncate logged bodies to 4 KB; 0 = suppress bodies
                 .build())
         // ...
         .build();
@@ -768,11 +780,11 @@ When a `RetryPolicy` is configured and the request is eligible for retry, `onReq
 fires **for every failed attempt** — not just the terminal one.  The `retryAttempt()` field
 identifies which attempt failed:
 
-| `retryAttempt()` value | Meaning                                                                                                                 |
-|------------------------|-------------------------------------------------------------------------------------------------------------------------|
-| empty                  | No retry context — no policy, or the request was ineligible (multipart / non-idempotent without `allowNonIdempotent()`) |
-| `1`                    | First attempt failed; the policy may or may not schedule another                                                        |
-| `2` or higher          | A retry attempt failed                                                                                                  |
+| `retryAttempt()` value | Meaning                                                                                                                                       |
+|------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| empty                  | No retry context — no policy, or the request was ineligible (non-replayable multipart body, or non-idempotent without `allowNonIdempotent()`) |
+| `1`                    | First attempt failed; the policy may or may not schedule another                                                                              |
+| `2` or higher          | A retry attempt failed                                                                                                                        |
 
 A successful outcome after retries produces a single `onRequestCompleted` callback with
 no indication of how many attempts preceded it.  Use `retryAttempt()` on the failure
@@ -800,11 +812,11 @@ failures.  Without one the default is `RetryPolicy.none()` — no retries.
 
 ```java
 RetryPolicy policy = RetryPolicy.builder()
-        .maxAttempts(3)                                           // 1 initial attempt + 2 retries
-        .on(RetryOn.GATEWAY_ERRORS)                               // 502, 503, 504
-        .on(RetryOn.TOO_MANY_REQUESTS)                           // 429
-        .delay(RetryDelay.exponential(Duration.ofSeconds(1)))    // ~1 s, ~2 s, … capped at 30 s
-        .honorRetryAfterHeader(Duration.ofSeconds(60))           // honor Retry-After ≤ 60 s
+        .maxAttempts(3)                                        // 1 initial attempt + 2 retries
+        .on(RetryOn.GATEWAY_ERRORS)                            // 502, 503, 504
+        .on(RetryOn.TOO_MANY_REQUESTS)                         // 429
+        .delay(RetryDelay.exponential(Duration.ofSeconds(1)))  // ~1 s, ~2 s, … capped at 30 s
+        .honorRetryAfterHeader(Duration.ofSeconds(60))         // honor Retry-After ≤ 60 s
         .build();
 
 Client client = Client.builder()
@@ -899,8 +911,13 @@ By default, only idempotent methods (`GET`, `HEAD`, `DELETE`) are retried.  Call
 `allowNonIdempotent()` to also retry `POST`, `PUT`, and `PATCH` — only do this when
 you are certain the server operation is safe to execute more than once.
 
-**Multipart form-data requests are never retried**, regardless of any policy setting.
-The body is streamed and cannot be replayed after the first attempt.
+**Multipart form-data requests are retried only when every part is replayable** — see
+`FormData.isReplayable()`. File-backed parts (`FormPart.file(name, file, ...)`) reopen a
+fresh stream from the file on every attempt, so a `FormData` built only from file-backed
+and/or scalar (`json`/`text`/`entity`) parts is eligible for retry. A single stream-backed
+part (`FormPart.file(name, stream, ...)`) makes the entire body non-replayable, since the
+stream can only be read once; the built-in policy never retries such a request,
+regardless of any other policy setting.
 
 ### Sync vs. async behavior
 

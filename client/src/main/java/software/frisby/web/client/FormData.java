@@ -13,14 +13,14 @@ import java.util.List;
  * Create an instance via {@link #of(FormPart...)} or {@link #of(List)}.
  *
  * <pre>{@code
- * // File only
+ * // File only, from a local File — reopened on each retry attempt (see #isReplayable())
  * FormData formData = FormData.of(
- *         FormPart.file("file", stream, "report.pdf")
+ *         FormPart.file("file", new File("report.pdf"))
  * );
  *
  * // File with a JSON metadata entity and a plain-text scalar field
  * FormData formData = FormData.of(
- *         FormPart.file("file", stream, "report.pdf", fileSize),
+ *         FormPart.file("file", new File("report.pdf"), MediaType.of("application/pdf")),
  *         FormPart.json("metadata", documentMetadata),
  *         FormPart.text("category", "invoices")
  * );
@@ -78,5 +78,23 @@ public final class FormData {
      */
     public List<FormPart> parts() {
         return parts;
+    }
+
+    /**
+     * Returns whether this form data's body can be safely rebuilt and resent on a
+     * retry attempt.
+     * <p>
+     * A {@link FormData} is replayable when every part was created by a
+     * {@link FormPart} factory method whose underlying content can be reopened or
+     * re-read on each attempt — i.e. every part other than one created via
+     * {@link FormPart#file(String, java.io.InputStream, String)} or
+     * {@link FormPart#file(String, java.io.InputStream, String, MediaType)}.  A
+     * single part backed by a caller-supplied {@link java.io.InputStream} can only
+     * be read once, which makes the entire {@link FormData} non-replayable.
+     *
+     * @return {@code true} if this form data can be safely retried; {@code false} otherwise.
+     */
+    public boolean isReplayable() {
+        return parts.stream().noneMatch(FormStreamPart.class::isInstance);
     }
 }

@@ -79,7 +79,7 @@ abstract class AbstractMultipartBodyRequest<S> extends AbstractBodyRequest<S> {
 
         builder.header(Headers.CONTENT_TYPE, MultipartBodyBuilder.contentType(boundary));
 
-        return OutboundRequest.of(builder.build(), OutboundRequest.MULTIPART_SNAPSHOT);
+        return OutboundRequest.of(builder.build(), OutboundRequest.MULTIPART_SNAPSHOT, formData.isReplayable());
     }
 }
 

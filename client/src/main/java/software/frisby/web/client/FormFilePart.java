@@ -3,33 +3,75 @@ package software.frisby.web.client;
 import software.frisby.core.validation.Strings;
 import software.frisby.core.validation.Values;
 
-import java.io.InputStream;
+import java.io.File;
 import java.util.Optional;
 
 /**
- * A file stream part of a multipart request.
+ * A file part backed by a {@link File} on the local file system.
+ * <p>
+ * Unlike {@link FormStreamPart}, the underlying content can be reopened on each
+ * request attempt (a fresh {@link java.io.FileInputStream} is opened whenever the
+ * part is actually streamed), so a {@link FormData} containing only {@code
+ * FormFilePart} and/or scalar parts is eligible for automatic retry — see
+ * {@link FormData#isReplayable()}.
+ * <p>
+ * The file name used in the part's {@code Content-Disposition} header defaults to
+ * {@link File#getName()} — the name of the file itself — unless an explicit
+ * {@code fileName} is supplied, in which case the file is effectively renamed
+ * in-flight.
  *
- * @see FormPart#file(String, InputStream, String)
- * @see FormPart#file(String, InputStream, String, MediaType)
+ * @see FormPart#file(String, File)
+ * @see FormPart#file(String, File, MediaType)
+ * @see FormPart#file(String, File, String)
+ * @see FormPart#file(String, File, String, MediaType)
  */
 final class FormFilePart implements FormPart {
     private static final String NAME_ARGUMENT_NAME = "name";
-    private static final String STREAM_ARGUMENT_NAME = "stream";
+    private static final String FILE_ARGUMENT_NAME = "file";
     private static final String FILE_NAME_ARGUMENT_NAME = "fileName";
 
     private final String name;
-    private final InputStream stream;
+    private final File file;
     private final String fileName;
     private final MediaType contentType;
 
-    FormFilePart(String name,
-                 InputStream stream,
-                 String fileName,
-                 MediaType contentType) {
+    FormFilePart(String name, File file, MediaType contentType) {
+        this(name, file, null, contentType);
+    }
+
+    FormFilePart(String name, File file, String fileName, MediaType contentType) {
         this.name = Strings.notBlank(NAME_ARGUMENT_NAME, name);
-        this.stream = Values.notNull(STREAM_ARGUMENT_NAME, stream);
-        this.fileName = Strings.notBlank(FILE_NAME_ARGUMENT_NAME, fileName);
+        this.file = validateFile(Values.notNull(FILE_ARGUMENT_NAME, file));
+
+        String validatedFileName = Strings.optionalNotBlank(FILE_NAME_ARGUMENT_NAME, fileName);
+        this.fileName = null != validatedFileName ? validatedFileName : this.file.getName();
+
         this.contentType = contentType;
+    }
+
+    private static File validateFile(File file) {
+        if (!file.exists()) {
+            throw new IllegalArgumentException(
+                    "The 'file' value of '" + file + "' is invalid." +
+                            " The file does not exist."
+            );
+        }
+
+        if (!file.isFile()) {
+            throw new IllegalArgumentException(
+                    "The 'file' value of '" + file + "' is invalid." +
+                            " The path does not reference a regular file."
+            );
+        }
+
+        if (!file.canRead()) {
+            throw new IllegalArgumentException(
+                    "The 'file' value of '" + file + "' is invalid." +
+                            " The file is not readable."
+            );
+        }
+
+        return file;
     }
 
     /**
@@ -41,19 +83,22 @@ final class FormFilePart implements FormPart {
     }
 
     /**
-     * Returns the file contents stream.
+     * Returns the source file.
      * <p>
-     * The caller is responsible for ensuring the stream has not been consumed before
-     * the request is sent.
+     * A fresh {@link java.io.FileInputStream} is opened from this file on every
+     * request attempt, so the file must remain present and readable for the
+     * lifetime of any retries.
      *
-     * @return The file contents stream.
+     * @return The source file.
      */
-    InputStream stream() {
-        return stream;
+    File file() {
+        return file;
     }
 
     /**
-     * Returns the file name, including any extension (e.g. {@code "report.pdf"}).
+     * Returns the file name, including any extension (e.g. {@code "report.pdf"}) —
+     * the explicitly supplied file name, or {@link File#getName()} of
+     * {@link #file()} when none was supplied.
      *
      * @return The file name.
      */
@@ -75,4 +120,3 @@ final class FormFilePart implements FormPart {
         return Optional.ofNullable(contentType);
     }
 }
-

@@ -19,10 +19,12 @@ import software.frisby.web.test.log.SystemLogVerifier;
 import software.frisby.web.client.security.SecurityProvider;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.CompletionException;
@@ -38,7 +40,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * <ul>
  *   <li>Sync retry — GET succeeds after N failures</li>
  *   <li>Sync retry — respects {@code maxAttempts}</li>
- *   <li>Sync retry — multipart body is never retried</li>
+ *   <li>Sync retry — multipart body with a stream-backed part is never retried</li>
+ *   <li>Sync retry — multipart body with only File-backed/scalar parts is retried</li>
  *   <li>Sync retry — non-idempotent method blocked by default</li>
  *   <li>Sync retry — non-idempotent allowed when explicitly permitted</li>
  *   <li>Async retry — GET succeeds after N failures via {@code sendAsync()}</li>
@@ -100,6 +103,14 @@ class ClientRetryTest {
         try (ServerSocket socket = new ServerSocket(0)) {
             return socket.getLocalPort();
         }
+    }
+
+    private static File createTempFile(String fileName, byte[] content) throws IOException {
+        File file = File.createTempFile("ClientRetryTest-", "-" + fileName);
+        file.deleteOnExit();
+        Files.write(file.toPath(), content);
+
+        return file;
     }
 
     // -------------------------------------------------------------------------
@@ -197,7 +208,9 @@ class ClientRetryTest {
 
     /**
      * {@code POST /retry/multipart} — returns 503 for the first {@link #failCount} calls,
-     * then 200.  Used to verify that multipart requests are never retried.
+     * then 200.  Used to verify that multipart requests with a non-replayable,
+     * stream-backed part are never retried, and that requests built only from
+     * File-backed/scalar parts are retried like any other replayable body.
      */
     @Path("/retry/multipart")
     @Produces(MediaType.APPLICATION_JSON)
@@ -626,6 +639,68 @@ class ClientRetryTest {
 
             assertEquals(1, failableMultipart.callCount());
         }
+
+        @Test
+        void multipartPost_notRetried_whenAnyPartIsStreamBacked() throws IOException {
+            failableMultipart.failCount = 2;
+
+            File file = createTempFile("report.bin", new byte[]{1, 2, 3});
+
+            RetryPolicy policy = RetryPolicy.builder()
+                    .maxAttempts(4)
+                    .on(RetryOn.SERVICE_UNAVAILABLE)
+                    .allowNonIdempotent()
+                    .delay(RetryDelay.fixed(Duration.ofMillis(10)))
+                    .build();
+            Client client = buildClient(policy);
+
+            assertThrows(
+                    ServiceUnavailableException.class,
+                    () -> client.post()
+                            .path("/retry/multipart")
+                            .body(FormData.of(
+                                    FormPart.file("file", file),
+                                    FormPart.file("other", new ByteArrayInputStream(new byte[]{4, 5, 6}), "other.bin")
+                            ))
+                            .send(Person.class)
+            );
+
+            assertEquals(1, failableMultipart.callCount());
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Sync retry — File-backed multipart is retried
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class SyncFileBackedMultipartRetried {
+        @Test
+        void fileBackedMultipartPost_retriedUntilSuccess() throws IOException {
+            failableMultipart.failCount = 2;
+
+            File file = createTempFile("report.bin", new byte[]{1, 2, 3});
+
+            RetryPolicy policy = RetryPolicy.builder()
+                    .maxAttempts(4)
+                    .on(RetryOn.SERVICE_UNAVAILABLE)
+                    .allowNonIdempotent()
+                    .delay(RetryDelay.fixed(Duration.ofMillis(10)))
+                    .build();
+            Client client = buildClient(policy);
+
+            HttpResponse<Person> response = client.post()
+                    .path("/retry/multipart")
+                    .body(FormData.of(
+                            FormPart.file("file", file),
+                            FormPart.text("category", "invoices")
+                    ))
+                    .send(Person.class);
+
+            assertEquals(200, response.statusCode());
+            assertEquals("Alice", response.body().name());
+            assertEquals(failableMultipart.failCount + 1, failableMultipart.callCount());
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -710,6 +785,46 @@ class ClientRetryTest {
             assertNotNull(context);
             assertEquals(RetryPhase.TRANSPORT, context.phase());
             assertFalse(context.replayableBody());
+        }
+
+        @Test
+        void fileBackedMultipartPostTransportFailure_replayableBodyTrueInRetryContext() throws IOException {
+            int port = unusedPort();
+
+            File file = createTempFile("report.bin", new byte[]{1, 2, 3});
+
+            AtomicReference<RetryContext> seen = new AtomicReference<>();
+
+            RetryPolicy policy = RetryPolicy.of(context -> {
+                seen.set(context);
+                return Optional.empty();
+            });
+
+            Client client = Client.builder()
+                    .configuration(
+                            ClientConfiguration.builder()
+                                    .uri(URI.create("http://localhost:" + port))
+                                    .connectTimeout(Duration.ofSeconds(5))
+                                    .readTimeout(Duration.ofSeconds(5))
+                                    .serializer(JacksonSerializer.builder().build())
+                                    .build()
+                    )
+                    .retryPolicy(policy)
+                    .build();
+
+            assertThrows(
+                    ConnectException.class,
+                    () -> client.post()
+                            .path("/anything")
+                            .body(FormData.of(FormPart.file("file", file)))
+                            .send(Person.class)
+            );
+
+            RetryContext context = seen.get();
+
+            assertNotNull(context);
+            assertEquals(RetryPhase.TRANSPORT, context.phase());
+            assertTrue(context.replayableBody());
         }
     }
 
