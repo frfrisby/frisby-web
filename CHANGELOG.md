@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.7.0](https://github.com/frfrisby/frisby-web/compare/v1.6.0...v1.7.0) (2026-12-08)
+
+
+### Features
+
+* **client:** Support retryable file-based multipart uploads. ([#98](https://github.com/frfrisby/frisby-web/issues/98)) ([33000d8](https://github.com/frfrisby/frisby-web/commit/33000d8a68a8bf5c83eb07455e02ade357dc0105))
+
+
+### Bug Fixes
+
+* **client:** Close decompressed InputStream in JsonBodyHandler to avoid leak. ([#97](https://github.com/frfrisby/frisby-web/issues/97)) ([a7c284a](https://github.com/frfrisby/frisby-web/commit/a7c284a73f32aa8df7bd1cffd58b87a6a71b0180))
+* **client:** Deduplicate FormPart argument-name literals (S1192). ([#99](https://github.com/frfrisby/frisby-web/issues/99)) ([207ce09](https://github.com/frfrisby/frisby-web/commit/207ce0942069fbd785b69db2eae018a9d787817d))
+* **client:** Simplify decompressor validation; update stale noDuplicates doc. ([#95](https://github.com/frfrisby/frisby-web/issues/95)) ([369001a](https://github.com/frfrisby/frisby-web/commit/369001a276ca43cd9034bb166f69227cf5941fcd))
+
 ## [1.6.0](https://github.com/frfrisby/frisby-web/compare/v1.5.4...v1.6.0) (2026-10-26)
 
 
