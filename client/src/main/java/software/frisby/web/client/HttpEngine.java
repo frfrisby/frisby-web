@@ -480,12 +480,12 @@ final class HttpEngine {
             // HTTP-response failure
             phase = RetryPhase.HTTP_RESPONSE;
             statusCode = OptionalInt.of(hre.statusCode());
-            replayableBody = outbound.bodySnapshot() != OutboundRequest.MULTIPART_SNAPSHOT;
+            replayableBody = outbound.replayableBody();
         } else {
             // Transport failure
             phase = RetryPhase.TRANSPORT;
             statusCode = OptionalInt.empty();
-            replayableBody = outbound.bodySnapshot() != OutboundRequest.MULTIPART_SNAPSHOT;
+            replayableBody = outbound.replayableBody();
         }
 
         return new RetryContext(

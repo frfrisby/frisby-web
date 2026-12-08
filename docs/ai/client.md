@@ -149,9 +149,9 @@ Controls what appears in client-side log entries.
 
 ```java
 ClientLoggingConfiguration logging = ClientLoggingConfiguration.builder()
-        .maxBodySize(4096)                          // default: 8192 (8 KB); 0 = disable body logging
+        .maxBodySize(4096)                               // default: 8192 (8 KB); 0 = disable body logging
         .redactHeaders("X-Api-Key", "X-Amzn-Oidc-Data")  // always masked: Authorization, Cookie, Set-Cookie
-        .redactFields("password", "token")          // JSON field values replaced with [redacted]
+        .redactFields("password", "token")               // JSON field values replaced with [redacted]
         .build();
 ```
 
@@ -246,14 +246,14 @@ Both support JSON, multipart, and form-encoded bodies.
 ### Body methods
 
 ```java
-PostSpec body(Object body)             // JSON — serialized via configured JsonSerializer
-PostSpec body(FormData formData)       // multipart/form-data
-PostSpec body(FormUrlEncoded form)     // application/x-www-form-urlencoded
+PostSpec body(Object body)          // JSON — serialized via configured JsonSerializer
+PostSpec body(FormData formData)    // multipart/form-data
+PostSpec body(FormUrlEncoded form)  // application/x-www-form-urlencoded
 ```
 
 ### Compression (JSON bodies only)
 ```java
-PostSpec compress()                            // gzip (built-in)
+PostSpec compress()                             // gzip (built-in)
 PostSpec compress(ContentCompressor compressor) // custom algorithm
 ```
 
@@ -370,16 +370,35 @@ client.download()
 
 ```java
 FormData formData = FormData.of(
-        FormPart.file("file", inputStream, "report.pdf"),         // binary file part
-        FormPart.file("file", inputStream, "report.pdf", size),   // with known size
-        FormPart.json("metadata", metadataObject),                // JSON entity part
-        FormPart.text("category", "invoices")                     // plain-text scalar
+        FormPart.file("file", new File("report.pdf")),            // File-backed; retryable
+        FormPart.file("file", new File("report.pdf"), mediaType),  // File-backed, explicit Content-Type
+        FormPart.file("file", new File("tmp8f3a9c2b"), "report.pdf"),            // File-backed, renamed in-flight
+        FormPart.file("file", new File("tmp8f3a9c2b"), "report.pdf", mediaType), // renamed, explicit Content-Type
+        FormPart.file("file", inputStream, "report.pdf"),          // stream-backed; never retried
+        FormPart.file("file", inputStream, "report.pdf", mediaType), // stream-backed, explicit Content-Type
+        FormPart.json("metadata", metadataObject),                 // JSON entity part
+        FormPart.text("category", "invoices")                      // plain-text scalar
 );
 ```
 
 - `FormData.of(FormPart...)` and `FormData.of(List<FormPart>)` — at least one part required.
 - Parts are transmitted in the order they were provided.
 - Supported by `PostSpec` and `PutSpec` only.
+
+### File-backed vs. stream-backed file parts and retry eligibility
+
+- `FormPart.file(name, File[, fileName][, MediaType])` — a fresh `InputStream` is opened
+  from the file on every request attempt, so the part is replayable. The file must exist,
+  be a regular file, and be readable at the time the part is created (fail-fast); it must
+  remain present and readable for the lifetime of any retries. The `filename` in
+  `Content-Disposition` defaults to `File#getName()`, or the explicit `fileName` argument
+  when supplied — effectively renaming the file in-flight.
+- `FormPart.file(name, InputStream, fileName[, MediaType])` — the stream can only be read
+  once, so the part is never replayable.
+- `FormData.isReplayable()` returns `true` only when every part is File-backed and/or a
+  scalar part (`json`/`text`/`entity`) — a single stream-backed part makes the entire
+  `FormData` non-replayable. A configured `RetryPolicy` only retries multipart requests
+  when `isReplayable()` is `true` — see [Retry policy](#retry-policy--retrypolicy--retrypolicybuilder).
 
 ---
 
@@ -406,8 +425,8 @@ FormUrlEncoded form = FormUrlEncoded.builder()
 Used when substituting multiple named placeholders in a single call:
 
 ```java
-PathParameter.of("teamId", teamId)       // id: placeholder name (without braces)
-                                          // value: substitution value
+PathParameter.of("teamId", teamId)  // id: placeholder name (without braces)
+                                    // value: substitution value
 ```
 
 Both `id` and `value` must not be blank.
@@ -434,7 +453,7 @@ request — they are mutually exclusive.
 
 ```java
 void onRequestCompleted(RequestCompletedEvent event)  // 2xx response; no exception thrown
-void onRequestFailed(RequestFailedEvent event)         // any exception thrown (4xx/5xx or transport)
+void onRequestFailed(RequestFailedEvent event)        // any exception thrown (4xx/5xx or transport)
 ```
 
 **Important — retry context:** when a `RetryPolicy` is configured and the request is
@@ -459,15 +478,16 @@ latency()       Duration           — time from send to failure
 cause()         Throwable          — the exception
 retryAttempt()  Optional<Integer>  — 1-based attempt number when in a retry context;
                                      empty when no retry policy applies or request was
-                                     ineligible (multipart body, non-idempotent method
+                                     ineligible (non-replayable multipart body — see
+                                     FormData#isReplayable() — or non-idempotent method
                                      without allowNonIdempotent())
 ```
 
 Factory methods:
 ```java
-RequestFailedEvent.transportFailure(method, uri, latency, cause)           // retryAttempt empty
-RequestFailedEvent.httpFailure(method, uri, statusCode, latency, cause)    // retryAttempt empty
-event.withRetryAttempt(int attempt)                                         // returns copy with attempt set
+RequestFailedEvent.transportFailure(method, uri, latency, cause)         // retryAttempt empty
+RequestFailedEvent.httpFailure(method, uri, statusCode, latency, cause)  // retryAttempt empty
+event.withRetryAttempt(int attempt)                                      // returns copy with attempt set
 ```
 
 ---
@@ -536,11 +556,11 @@ When not configured the default is `RetryPolicy.none()` — no retries.
 
 ```java
 RetryPolicy policy = RetryPolicy.builder()
-        .maxAttempts(3)                                          // 1 initial + 2 retries
-        .on(RetryOn.GATEWAY_ERRORS)                              // 502, 503, 504
-        .on(RetryOn.TOO_MANY_REQUESTS)                           // 429
-        .delay(RetryDelay.exponential(Duration.ofSeconds(1)))    // ~1 s, ~2 s, …  (capped at 30 s)
-        .honorRetryAfterHeader(Duration.ofSeconds(60))           // honor Retry-After ≤ 60 s
+        .maxAttempts(3)                                        // 1 initial + 2 retries
+        .on(RetryOn.GATEWAY_ERRORS)                            // 502, 503, 504
+        .on(RetryOn.TOO_MANY_REQUESTS)                         // 429
+        .delay(RetryDelay.exponential(Duration.ofSeconds(1)))  // ~1 s, ~2 s, …  (capped at 30 s)
+        .honorRetryAfterHeader(Duration.ofSeconds(60))         // honor Retry-After ≤ 60 s
         .build();
 
 Client client = Client.builder()
@@ -597,7 +617,11 @@ RetryDelay.exponential(Duration.ofMillis(500), Duration.ofSeconds(60))  // custo
 
 ### Pre-flight checks (never retried)
 
-- **Multipart bodies** — the stream cannot be replayed; retry is silently skipped regardless of policy.
+- **Non-replayable multipart bodies** — a `FormData` containing one or more
+  stream-backed (`FormPart.file(name, InputStream, ...)`) parts cannot be replayed;
+  retry is silently skipped regardless of policy. File-backed parts
+  (`FormPart.file(name, File, ...)`) and scalar parts (`json`/`text`/`entity`) **are**
+  replayable — see `FormData#isReplayable()`.
 - **Non-idempotent methods** (`POST`, `PUT`, `PATCH`) — blocked unless `allowNonIdempotent()` is set.
 
 ### Sync vs. async retry behavior
@@ -638,7 +662,7 @@ Client client = Client.builder()
                         .connectTimeout(Duration.ofSeconds(5))
                         .readTimeout(Duration.ofSeconds(30))
                         .serializer(serializer)
-                        .decompress()                             // gzip response decompression
+                        .decompress()                                 // gzip response decompression
                         .logging(l -> l
                                 .maxBodySize(4096)
                                 .redactHeaders("X-Api-Key")

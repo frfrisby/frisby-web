@@ -40,9 +40,18 @@ class ServerStaticAssetsTest {
     private static final String CUSTOM_429_CONTENT = "static-test-429";
     private static final String CUSTOM_500_CONTENT = "static-test-500";
 
+    // A hung/slow response should fail the test loudly rather than blocking the whole
+    // suite indefinitely -- every request built via request(URI) below carries this
+    // timeout so a stuck server-side handler surfaces as an HttpTimeoutException instead.
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+
     private final HttpClient httpClient = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
+
+    private static HttpRequest.Builder request(URI uri) {
+        return HttpRequest.newBuilder(uri).timeout(REQUEST_TIMEOUT);
+    }
 
     // -------------------------------------------------------------------------
     // Content serving
@@ -81,7 +90,7 @@ class ServerStaticAssetsTest {
         @Test
         void indexHtml_returns200WithHtmlContentType() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                    request(baseUri.resolve("/index.html"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -95,7 +104,7 @@ class ServerStaticAssetsTest {
         @Test
         void appJs_returns200WithJavascriptContentType() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/app.js"))
+                    request(baseUri.resolve("/app.js"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -108,7 +117,7 @@ class ServerStaticAssetsTest {
         @Test
         void styleCss_returns200WithCssContentType() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/style.css"))
+                    request(baseUri.resolve("/style.css"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -121,7 +130,7 @@ class ServerStaticAssetsTest {
         @Test
         void imageSvg_returns200WithSvgContentType() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/image.svg"))
+                    request(baseUri.resolve("/image.svg"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -134,7 +143,7 @@ class ServerStaticAssetsTest {
         @Test
         void imagePng_returns200WithPngContentType() throws Exception {
             HttpResponse<byte[]> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/image.png"))
+                    request(baseUri.resolve("/image.png"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofByteArray()
@@ -182,7 +191,7 @@ class ServerStaticAssetsTest {
         @Test
         void rootPath_servesIndexHtml() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/"))
+                    request(baseUri.resolve("/"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -195,7 +204,7 @@ class ServerStaticAssetsTest {
         @Test
         void subdirWithTrailingSlash_servesSubdirIndexHtml() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/subdir/"))
+                    request(baseUri.resolve("/subdir/"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -251,7 +260,7 @@ class ServerStaticAssetsTest {
         @Test
         void indexHtml_returns200() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                    request(baseUri.resolve("/index.html"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -302,7 +311,7 @@ class ServerStaticAssetsTest {
             @Test
             void extensionlessPath_missingFile_servesIndexHtml() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                        request(baseUri.resolve("/some/deep/route"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -315,7 +324,7 @@ class ServerStaticAssetsTest {
             @Test
             void pathWithExtension_missingFile_returns404() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/missing.png"))
+                        request(baseUri.resolve("/missing.png"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -358,7 +367,7 @@ class ServerStaticAssetsTest {
             @Test
             void extensionlessPath_missingFile_returns404() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                        request(baseUri.resolve("/some/deep/route"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -417,7 +426,7 @@ class ServerStaticAssetsTest {
             @Test
             void extensionlessPath_indexHtmlGone_returns404() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                        request(baseUri.resolve("/some/deep/route"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -475,7 +484,7 @@ class ServerStaticAssetsTest {
             @Test
             void extensionlessPath_indexHtmlGone_servesErrorPage() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                        request(baseUri.resolve("/some/deep/route"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -542,7 +551,7 @@ class ServerStaticAssetsTest {
             @Test
             void extensionlessPath_indexHtmlAndErrorPageBothGone_returnsPlain404() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                        request(baseUri.resolve("/some/deep/route"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -603,7 +612,7 @@ class ServerStaticAssetsTest {
             @Test
             void extensionlessPath_indexHtmlGone_usesHtmlFallbackContentType() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                        request(baseUri.resolve("/some/deep/route"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -667,7 +676,7 @@ class ServerStaticAssetsTest {
         @Test
         void extensionlessJaxRsEndpoint_returnsRealResponse_notIndexHtml() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/ping"))
+                    request(baseUri.resolve("/ping"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -682,7 +691,7 @@ class ServerStaticAssetsTest {
         @Test
         void extensionlessJaxRsEndpointWithPathParam_returnsRealResponse_notIndexHtml() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/ping/some-id"))
+                    request(baseUri.resolve("/ping/some-id"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -697,7 +706,7 @@ class ServerStaticAssetsTest {
         void unmatchedExtensionlessPath_stillServesIndexHtml() throws Exception {
             // Confirms the fallback itself is still intact for paths no JAX-RS resource claims.
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                    request(baseUri.resolve("/some/deep/route"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -748,7 +757,7 @@ class ServerStaticAssetsTest {
             @Test
             void missingPath_returns404WithCustomPageBody() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/missing"))
+                        request(baseUri.resolve("/missing"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -792,7 +801,7 @@ class ServerStaticAssetsTest {
             @Test
             void missingPath_returns404WithoutCustomPageBody() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/missing"))
+                        request(baseUri.resolve("/missing"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -843,7 +852,7 @@ class ServerStaticAssetsTest {
             @Test
             void missingPath_unknownExtension_usesHtmlFallbackContentType() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/missing"))
+                        request(baseUri.resolve("/missing"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -909,7 +918,7 @@ class ServerStaticAssetsTest {
             @Test
             void missingPath_errorPageGone_returnsPlain404() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/missing"))
+                        request(baseUri.resolve("/missing"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -959,7 +968,7 @@ class ServerStaticAssetsTest {
             @Test
             void missingPath_returns404WithCustomPage() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/missing"))
+                        request(baseUri.resolve("/missing"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -1008,7 +1017,7 @@ class ServerStaticAssetsTest {
         @Test
         void dotfilePath_returns404() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/.env"))
+                    request(baseUri.resolve("/.env"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -1061,7 +1070,7 @@ class ServerStaticAssetsTest {
             @Test
             void assetResponse_includesConfiguredHeader() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                        request(baseUri.resolve("/index.html"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -1074,7 +1083,7 @@ class ServerStaticAssetsTest {
             @Test
             void jaxRsResponse_doesNotIncludeAssetHeader() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/ping"))
+                        request(baseUri.resolve("/ping"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -1126,7 +1135,7 @@ class ServerStaticAssetsTest {
             @Test
             void assetResponse_includesCacheControlPublic() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                        request(baseUri.resolve("/index.html"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -1174,7 +1183,7 @@ class ServerStaticAssetsTest {
             @Test
             void assetResponse_includesNoCacheDirective() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                        request(baseUri.resolve("/index.html"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -1221,7 +1230,7 @@ class ServerStaticAssetsTest {
             @Test
             void assetResponse_hasNoCacheControlHeader() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                        request(baseUri.resolve("/index.html"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -1273,7 +1282,7 @@ class ServerStaticAssetsTest {
             @Test
             void filterReturnsTrue_fileIsServed() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                        request(baseUri.resolve("/index.html"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -1320,7 +1329,7 @@ class ServerStaticAssetsTest {
             @Test
             void filterReturnsFalse_returns401() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                        request(baseUri.resolve("/index.html"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -1372,7 +1381,7 @@ class ServerStaticAssetsTest {
             @Test
             void filterSets429WithoutBody_servesCustom429Page() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                        request(baseUri.resolve("/index.html"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -1424,7 +1433,7 @@ class ServerStaticAssetsTest {
             @Test
             void filterThrows_servesCustom500Page() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                        request(baseUri.resolve("/index.html"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -1475,7 +1484,7 @@ class ServerStaticAssetsTest {
             @Test
             void filterThrows_returnsPlain500() throws Exception {
                 HttpResponse<String> response = httpClient.send(
-                        HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                        request(baseUri.resolve("/index.html"))
                                 .GET()
                                 .build(),
                         HttpResponse.BodyHandlers.ofString()
@@ -1528,7 +1537,7 @@ class ServerStaticAssetsTest {
         @Test
         void uiRoot_servesUiAssets() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/ui/index.html"))
+                    request(baseUri.resolve("/ui/index.html"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -1541,7 +1550,7 @@ class ServerStaticAssetsTest {
         @Test
         void docsRoot_servesDocsAssets() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/docs/other.html"))
+                    request(baseUri.resolve("/docs/other.html"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -1554,7 +1563,7 @@ class ServerStaticAssetsTest {
         @Test
         void uiRoot_doesNotServeDocsAssets() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/ui/other.html"))
+                    request(baseUri.resolve("/ui/other.html"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -1566,7 +1575,7 @@ class ServerStaticAssetsTest {
         @Test
         void docsRoot_doesNotServeUiAssets() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/docs/index.html"))
+                    request(baseUri.resolve("/docs/index.html"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -1581,7 +1590,7 @@ class ServerStaticAssetsTest {
             // This exercises the path.equals(urlPrefix) branch of matchesPrefix().
             // The prefix is stripped to "/" and the welcome file index.html is served.
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/ui"))
+                    request(baseUri.resolve("/ui"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -1633,7 +1642,7 @@ class ServerStaticAssetsTest {
         @Test
         void deepLinkUnderPrefix_servesIndexHtml() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/ui/some/deep/route"))
+                    request(baseUri.resolve("/ui/some/deep/route"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -1646,7 +1655,7 @@ class ServerStaticAssetsTest {
         @Test
         void jaxRsEndpointOutsidePrefix_stillRespondsNormally() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/ping"))
+                    request(baseUri.resolve("/ping"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -1661,7 +1670,7 @@ class ServerStaticAssetsTest {
             // Not under /ui, and no JAX-RS resource matches — the fallback resource
             // registered for the "/ui" prefix must not claim this path.
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                    request(baseUri.resolve("/some/deep/route"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -2014,7 +2023,7 @@ class ServerStaticAssetsTest {
         @Test
         void fallbackResponse_includesCacheControlHeader() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                    request(baseUri.resolve("/some/deep/route"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -2030,7 +2039,7 @@ class ServerStaticAssetsTest {
         @Test
         void fallbackResponse_includesETagAndLastModified() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                    request(baseUri.resolve("/some/deep/route"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -2044,7 +2053,7 @@ class ServerStaticAssetsTest {
         @Test
         void fallbackResponse_matchingETag_returns304NotModified() throws Exception {
             HttpResponse<String> firstResponse = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                    request(baseUri.resolve("/some/deep/route"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -2054,7 +2063,7 @@ class ServerStaticAssetsTest {
             assertNotNull(etag);
 
             HttpResponse<String> conditionalResponse = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/some/other/deep/route"))
+                    request(baseUri.resolve("/some/other/deep/route"))
                             .header("If-None-Match", etag)
                             .GET()
                             .build(),
@@ -2067,7 +2076,7 @@ class ServerStaticAssetsTest {
         @Test
         void fallbackResponse_gzipAccepted_servesCompressedIndexHtml() throws Exception {
             HttpResponse<byte[]> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                    request(baseUri.resolve("/some/deep/route"))
                             .header("Accept-Encoding", "gzip")
                             .GET()
                             .build(),
@@ -2093,7 +2102,7 @@ class ServerStaticAssetsTest {
             // brotli, so only the Content-Encoding header is verified (same approach as
             // PreCompressed.brotliAccepted tests for real static files).
             HttpResponse<byte[]> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                    request(baseUri.resolve("/some/deep/route"))
                             .header("Accept-Encoding", "br")
                             .GET()
                             .build(),
@@ -2111,7 +2120,7 @@ class ServerStaticAssetsTest {
             // advertises both, Brotli must win, matching CompressedContentFormat.BR,
             // CompressedContentFormat.GZIP precedence on the real ResourceHandler.
             HttpResponse<byte[]> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                    request(baseUri.resolve("/some/deep/route"))
                             .header("Accept-Encoding", "gzip, br")
                             .GET()
                             .build(),
@@ -2125,7 +2134,7 @@ class ServerStaticAssetsTest {
         @Test
         void fallbackResponse_includesConfiguredResponseHeader() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                    request(baseUri.resolve("/some/deep/route"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -2141,7 +2150,7 @@ class ServerStaticAssetsTest {
             // must fall through both checks and return null without ever consulting the real
             // gzResource, even though index.html.gz exists in this asset root.
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                    request(baseUri.resolve("/some/deep/route"))
                             .header("Accept-Encoding", "deflate")
                             .GET()
                             .build(),
@@ -2210,7 +2219,7 @@ class ServerStaticAssetsTest {
         @Test
         void brotliAcceptedButNoSibling_fallsBackToGzip() throws Exception {
             HttpResponse<byte[]> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                    request(baseUri.resolve("/some/deep/route"))
                             .header("Accept-Encoding", "br, gzip")
                             .GET()
                             .build(),
@@ -2283,7 +2292,7 @@ class ServerStaticAssetsTest {
         @Test
         void gzipAcceptedButNoSiblingAtAll_servesPlainIndexHtml() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/some/deep/route"))
+                    request(baseUri.resolve("/some/deep/route"))
                             .header("Accept-Encoding", "gzip")
                             .GET()
                             .build(),
@@ -2333,7 +2342,7 @@ class ServerStaticAssetsTest {
         @Test
         void jaxRsEndpoint_respondsNormallyWhenNoMatchingStaticFile() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/ping"))
+                    request(baseUri.resolve("/ping"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -2388,7 +2397,7 @@ class ServerStaticAssetsTest {
         @Test
         void assetResponse_includesETagHeader() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                    request(baseUri.resolve("/index.html"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -2401,7 +2410,7 @@ class ServerStaticAssetsTest {
         @Test
         void assetResponse_includesLastModifiedHeader() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                    request(baseUri.resolve("/index.html"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -2414,7 +2423,7 @@ class ServerStaticAssetsTest {
         @Test
         void matchingETag_returns304NotModified() throws Exception {
             HttpResponse<String> firstResponse = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                    request(baseUri.resolve("/index.html"))
                             .GET()
                             .build(),
                     HttpResponse.BodyHandlers.ofString()
@@ -2426,7 +2435,7 @@ class ServerStaticAssetsTest {
             assertNotNull(etag);
 
             HttpResponse<String> conditionalResponse = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/index.html"))
+                    request(baseUri.resolve("/index.html"))
                             .header("If-None-Match", etag)
                             .GET()
                             .build(),
@@ -2523,7 +2532,7 @@ class ServerStaticAssetsTest {
         @Test
         void gzipAccepted_servesGzipSibling() throws Exception {
             HttpResponse<byte[]> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/app.js"))
+                    request(baseUri.resolve("/app.js"))
                             .header("Accept-Encoding", "gzip")
                             .GET()
                             .build(),
@@ -2546,7 +2555,7 @@ class ServerStaticAssetsTest {
         @Test
         void brotliAccepted_servesBrotliSibling() throws Exception {
             HttpResponse<byte[]> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/app.js"))
+                    request(baseUri.resolve("/app.js"))
                             .header("Accept-Encoding", "br")
                             .GET()
                             .build(),
@@ -2560,7 +2569,7 @@ class ServerStaticAssetsTest {
         @Test
         void bothAccepted_prefersBrotli() throws Exception {
             HttpResponse<byte[]> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/app.js"))
+                    request(baseUri.resolve("/app.js"))
                             .header("Accept-Encoding", "br, gzip")
                             .GET()
                             .build(),
@@ -2574,7 +2583,7 @@ class ServerStaticAssetsTest {
         @Test
         void noSibling_servesUncompressed() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUri.resolve("/no-sibling.js"))
+                    request(baseUri.resolve("/no-sibling.js"))
                             .header("Accept-Encoding", "gzip")
                             .GET()
                             .build(),
@@ -2589,7 +2598,7 @@ class ServerStaticAssetsTest {
         @Test
         void notEnabled_servesUncompressedEvenWithSibling() throws Exception {
             HttpResponse<String> response = httpClient.send(
-                    HttpRequest.newBuilder(baseUriDisabled.resolve("/app.js"))
+                    request(baseUriDisabled.resolve("/app.js"))
                             .header("Accept-Encoding", "gzip")
                             .GET()
                             .build(),

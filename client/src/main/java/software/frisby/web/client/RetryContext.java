@@ -51,10 +51,13 @@ import java.util.OptionalInt;
  *
  *   <dt>{@link #replayableBody()}</dt>
  *   <dd>{@code true} for requests with bodies that can be sent more than once (ordinary
- *       JSON, form-urlencoded, bodiless requests); {@code false} for streamed or
- *       non-replayable bodies (multipart form-data). Built-in policies use this to gate
- *       retry eligibility, since non-replayable bodies cannot be retried. Custom policies
- *       should check this field before deciding to retry.</dd>
+ *       JSON, form-urlencoded, bodiless requests, and multipart form-data whose parts are
+ *       all {@link FormData#isReplayable() replayable}); {@code false} for multipart
+ *       form-data containing a part created from a caller-supplied
+ *       {@link java.io.InputStream} (see {@link FormPart#file(String, java.io.InputStream, String)}),
+ *       which can only be streamed once. Built-in policies use this to gate retry
+ *       eligibility, since non-replayable bodies cannot be retried. Custom policies should
+ *       check this field before deciding to retry.</dd>
  *
  *   <dt>{@link #phase()}</dt>
  *   <dd>The lifecycle phase in which the failure occurred — {@link RetryPhase#PRE_FLIGHT},

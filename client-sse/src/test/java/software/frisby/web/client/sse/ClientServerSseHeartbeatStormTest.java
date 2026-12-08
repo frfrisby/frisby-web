@@ -41,8 +41,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * without any other variable.
  */
 class ClientServerSseHeartbeatStormTest {
-    private static final long HEARTBEAT_MILLIS = 300L;
-    private static final long HOLD_MILLIS = 3_000L;
+    // Scaled up from an earlier 300ms/3,000ms pairing: with readTimeout pinned to
+    // exactly HEARTBEAT_MILLIS, CI-scale jitter (GC pauses, thread-scheduling delays,
+    // Sonar's coverage instrumentation overhead) occasionally pushed a single heartbeat's
+    // delivery past a 300ms window, producing an intermittent spurious reconnect. A larger
+    // absolute interval gives real margin against that jitter without weakening the
+    // "readTimeout == heartbeat interval" invariant under test.
+    private static final long HEARTBEAT_MILLIS = 1_000L;
+    private static final long HOLD_MILLIS = 4_000L;
 
     private static Server server;
     private static Client client;

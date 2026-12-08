@@ -4,7 +4,8 @@ import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Bundles a {@link HttpRequest} with an optional body snapshot for logging.
+ * Bundles a {@link HttpRequest} with an optional body snapshot for logging, along
+ * with whether the body can be safely rebuilt and resent on a retry attempt.
  * <p>
  * The body snapshot is the raw UTF-8 bytes of the request body, captured before
  * the body publisher is created so they are available for log output:
@@ -17,12 +18,16 @@ import java.nio.charset.StandardCharsets;
  *   <li>Bodiless requests (GET, HEAD, DELETE, etc.) — {@code null}</li>
  * </ul>
  * <p>
+ * {@code replayableBody} is {@code true} for every body type above except a
+ * multipart body containing one or more {@link FormStreamPart} parts — see
+ * {@link FormData#isReplayable()}.
+ * <p>
  * {@link RequestLogger} converts the bytes to a {@link String} only at log time and
  * only when the relevant log level is active — avoiding a redundant String allocation
  * on every request in production.
  */
 @SuppressWarnings("java:S6218") // array equality is intentionally unused — this is an internal logging carrier, not a value type
-record OutboundRequest(HttpRequest request, byte[] bodySnapshot) {
+record OutboundRequest(HttpRequest request, byte[] bodySnapshot, boolean replayableBody) {
     /**
      * Placeholder used as the body snapshot for {@code multipart/form-data} requests.
      */
@@ -33,14 +38,23 @@ record OutboundRequest(HttpRequest request, byte[] bodySnapshot) {
      * Factory for bodiless requests (GET, DELETE, HEAD).
      */
     static OutboundRequest of(HttpRequest request) {
-        return new OutboundRequest(request, null);
+        return new OutboundRequest(request, null, true);
     }
 
     /**
-     * Factory for requests that carry a loggable body snapshot.
+     * Factory for requests that carry a loggable, replayable body snapshot.
      */
     static OutboundRequest of(HttpRequest request, byte[] bodySnapshot) {
-        return new OutboundRequest(request, bodySnapshot);
+        return new OutboundRequest(request, bodySnapshot, true);
+    }
+
+    /**
+     * Factory for requests whose replayability must be determined explicitly — used
+     * for multipart form-data bodies, where replayability depends on the parts
+     * present (see {@link FormData#isReplayable()}).
+     */
+    static OutboundRequest of(HttpRequest request, byte[] bodySnapshot, boolean replayableBody) {
+        return new OutboundRequest(request, bodySnapshot, replayableBody);
     }
 }
 

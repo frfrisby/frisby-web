@@ -3,12 +3,17 @@ package software.frisby.web.client;
 import software.frisby.web.serial.JsonSerializer;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.io.SequenceInputStream;
+import java.io.UncheckedIOException;
 import java.net.URLConnection;
 import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -17,6 +22,13 @@ import java.util.UUID;
  * <p>
  * Parts are assembled as a sequence of streams so the file data is never fully
  * buffered into memory.  Chunked transfer encoding is used (no {@code Content-Length}).
+ * <p>
+ * The body publisher returned by {@link #build} is backed by a supplier, so this
+ * class is invoked fresh on every request attempt (see {@link HttpEngine#send}).
+ * For {@link FormFilePart} parts, this means a new {@link FileInputStream} is
+ * opened from the source file on each attempt, which is what makes a
+ * {@code File}-backed {@link FormData} safely retryable — see
+ * {@link FormData#isReplayable()}.
  */
 final class MultipartBodyBuilder {
     private static final String CRLF = "\r\n";
@@ -104,16 +116,19 @@ final class MultipartBodyBuilder {
         sb.append(DASHES).append(boundary).append(CRLF);
 
         if (part instanceof FormFilePart filePart) {
-            String contentType = filePart.contentType()
-                    .map(MediaType::value)
-                    .orElseGet(() -> guessContentType(filePart.fileName()));
-
-            sb.append("Content-Type: ").append(contentType).append(CRLF);
-            sb.append(CONTENT_DISPOSITION_FORM_DATA_NAME)
-                    .append(filePart.name())
-                    .append("\"; filename=\"")
-                    .append(filePart.fileName())
-                    .append("\"").append(CRLF);
+            appendFilePartHeader(
+                    sb,
+                    filePart.name(),
+                    filePart.fileName(),
+                    filePart.contentType()
+            );
+        } else if (part instanceof FormStreamPart streamPart) {
+            appendFilePartHeader(
+                    sb,
+                    streamPart.name(),
+                    streamPart.fileName(),
+                    streamPart.contentType()
+            );
         } else if (part instanceof FormJsonPart jsonPart) {
             sb.append("Content-Type: application/json").append(CRLF);
             sb.append(CONTENT_DISPOSITION_FORM_DATA_NAME)
@@ -131,9 +146,29 @@ final class MultipartBodyBuilder {
         return sb.toString();
     }
 
+    private static void appendFilePartHeader(StringBuilder sb,
+                                             String name,
+                                             String fileName,
+                                             Optional<MediaType> explicitContentType) {
+        String contentType = explicitContentType
+                .map(MediaType::value)
+                .orElseGet(() -> guessContentType(fileName));
+
+        sb.append("Content-Type: ").append(contentType).append(CRLF);
+        sb.append(CONTENT_DISPOSITION_FORM_DATA_NAME)
+                .append(name)
+                .append("\"; filename=\"")
+                .append(fileName)
+                .append("\"").append(CRLF);
+    }
+
     private static InputStream bodyStreamOf(FormPart part, JsonSerializer serializer) {
         if (part instanceof FormFilePart filePart) {
-            return filePart.stream();
+            return openFileStream(filePart.file());
+        }
+
+        if (part instanceof FormStreamPart streamPart) {
+            return streamPart.stream();
         }
 
         if (part instanceof FormJsonPart jsonPart) {
@@ -146,6 +181,13 @@ final class MultipartBodyBuilder {
         );
     }
 
+    private static InputStream openFileStream(File file) {
+        try {
+            return new FileInputStream(file);
+        } catch (FileNotFoundException ex) {
+            throw new UncheckedIOException(ex);
+        }
+    }
 
     private static String guessContentType(String fileName) {
         String contentType = URLConnection.guessContentTypeFromName(fileName);
