@@ -6,6 +6,9 @@ import software.frisby.core.validation.Values;
 import java.io.File;
 import java.io.InputStream;
 
+import static software.frisby.web.client.FormPartConstants.CONTENT_TYPE_ARGUMENT_NAME;
+import static software.frisby.web.client.FormPartConstants.FILE_NAME_ARGUMENT_NAME;
+
 /**
  * A single part of a {@code multipart/form-data} request body.
  * <p>
@@ -101,7 +104,7 @@ public sealed interface FormPart permits FormFilePart, FormStreamPart, FormJsonP
      *                                                             readable.
      */
     static FormPart file(String name, File file, MediaType contentType) {
-        return new FormFilePart(name, file, Values.notNull("contentType", contentType));
+        return new FormFilePart(name, file, Values.notNull(CONTENT_TYPE_ARGUMENT_NAME, contentType));
     }
 
     /**
@@ -135,7 +138,7 @@ public sealed interface FormPart permits FormFilePart, FormStreamPart, FormJsonP
      *                                                             readable.
      */
     static FormPart file(String name, File file, String fileName) {
-        return new FormFilePart(name, file, Strings.notBlank("fileName", fileName), null);
+        return new FormFilePart(name, file, Strings.notBlank(FILE_NAME_ARGUMENT_NAME, fileName), null);
     }
 
     /**
@@ -165,8 +168,8 @@ public sealed interface FormPart permits FormFilePart, FormStreamPart, FormJsonP
         return new FormFilePart(
                 name,
                 file,
-                Strings.notBlank("fileName", fileName),
-                Values.notNull("contentType", contentType)
+                Strings.notBlank(FILE_NAME_ARGUMENT_NAME, fileName),
+                Values.notNull(CONTENT_TYPE_ARGUMENT_NAME, contentType)
         );
     }
 
@@ -224,7 +227,7 @@ public sealed interface FormPart permits FormFilePart, FormStreamPart, FormJsonP
      *                                                             is blank.
      */
     static FormPart file(String name, InputStream stream, String fileName, MediaType contentType) {
-        return new FormStreamPart(name, stream, fileName, Values.notNull("contentType", contentType));
+        return new FormStreamPart(name, stream, fileName, Values.notNull(CONTENT_TYPE_ARGUMENT_NAME, contentType));
     }
 
     /**
