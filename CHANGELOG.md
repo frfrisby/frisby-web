@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/frfrisby/frisby-web/compare/v1.7.0...v1.8.0) (2026-12-15)
+
+
+### Features
+
+* **client:** Add per-call readTimeout(Duration) override to all non-streaming verb specs. ([#101](https://github.com/frfrisby/frisby-web/issues/101)) ([999d46e](https://github.com/frfrisby/frisby-web/commit/999d46ed95d6868d8d32b26014ec10c0be11955f))
+
 ## [1.7.0](https://github.com/frfrisby/frisby-web/compare/v1.6.0...v1.7.0) (2026-12-08)
 
 
