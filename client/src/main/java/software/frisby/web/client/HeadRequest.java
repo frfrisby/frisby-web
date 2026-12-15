@@ -6,6 +6,7 @@ import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -81,6 +82,12 @@ final class HeadRequest implements HeadSpec {
     }
 
     @Override
+    public HeadSpec readTimeout(Duration timeout) {
+        state.readTimeout(timeout);
+        return this;
+    }
+
+    @Override
     public HttpResponse<Void> send() {
         URI uri = state.resolveUri(engine.configuration().uri());
 
@@ -94,7 +101,7 @@ final class HeadRequest implements HeadSpec {
                                 HttpRequest.BodyPublishers.noBody(),
                                 false,
                                 null,
-                                engine.configuration().readTimeout()
+                                state.resolveReadTimeout(engine.configuration().readTimeout())
                         )
                 ),
                 RequestState.voidBodyHandler(HEAD, uri)
@@ -115,7 +122,7 @@ final class HeadRequest implements HeadSpec {
                                 HttpRequest.BodyPublishers.noBody(),
                                 false,
                                 null,
-                                engine.configuration().readTimeout()
+                                state.resolveReadTimeout(engine.configuration().readTimeout())
                         )
                 ),
                 RequestState.voidBodyHandler(HEAD, uri)

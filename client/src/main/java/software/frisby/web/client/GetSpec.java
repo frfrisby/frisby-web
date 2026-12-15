@@ -6,6 +6,7 @@ import software.frisby.web.serial.GenericType;
 
 import java.net.HttpCookie;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -185,6 +186,25 @@ public interface GetSpec {
      * @throws software.frisby.core.validation.NullValueException if {@code provider} is null.
      */
     GetSpec security(SecurityProvider provider);
+
+    /**
+     * Overrides, for this call only, the maximum time to wait for a response after
+     * this request has been sent.
+     * <p>
+     * See {@link ClientConfiguration#readTimeout()} for the full explanation of what
+     * {@code readTimeout} bounds. When this method is never called, the connection-wide
+     * {@link ClientConfiguration#readTimeout()} default applies instead. Useful for an
+     * endpoint known to be slower than the rest (e.g. a long-polling {@code GET} that
+     * the server may hold open for up to 30 seconds waiting for data) without forcing
+     * that longer timeout onto every other call made through the same {@link Client}.
+     *
+     * @param timeout The read timeout to apply to this request; must not be {@code
+     *                null} or negative.
+     * @return This spec instance.
+     * @throws software.frisby.core.validation.NullValueException            if {@code timeout} is null.
+     * @throws software.frisby.core.validation.DurationOutsideRangeException if {@code timeout} is not positive.
+     */
+    GetSpec readTimeout(Duration timeout);
 
     /**
      * Sends the {@code GET} request and deserializes the JSON response body to the

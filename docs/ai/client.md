@@ -78,12 +78,12 @@ Obtain via `ClientConfiguration.builder()`.
 
 ### Required options
 
-| Method                       | Description                                             |
-|------------------------------|---------------------------------------------------------|
-| `uri(URI)`                   | Base URI.  All request paths are resolved against this. |
-| `connectTimeout(Duration)`   | Max time to establish a TCP connection.                 |
-| `readTimeout(Duration)`      | Max time to wait for a response after sending.          |
-| `serializer(JsonSerializer)` | JSON serializer for request/response bodies.            |
+| Method                       | Description                                                                                                                                                                                               |
+|------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `uri(URI)`                   | Base URI.  All request paths are resolved against this.                                                                                                                                                   |
+| `connectTimeout(Duration)`   | Max time to establish a TCP connection.                                                                                                                                                                   |
+| `readTimeout(Duration)`      | Max time to wait for a response after sending.  Connection-wide default; `GetSpec`/`PostSpec`/`PutSpec`/`PatchSpec`/`DeleteSpec`/`HeadSpec` each also expose a per-call `readTimeout(Duration)` override. |
+| `serializer(JsonSerializer)` | JSON serializer for request/response bodies.                                                                                                                                                              |
 
 ### Optional options
 
@@ -107,11 +107,11 @@ same `encoding()` token.
 
 Three distinct timeout concepts, each bounding a different phase of a request:
 
-| Concept          | Bounds                                                                    | Applies to                                                                     |
-|------------------|---------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| `connectTimeout` | Time to establish the TCP connection.                                     | Every request.                                                                 |
-| `readTimeout`    | Time from request sent to the full response received.                     | `send(...)`/`sendAsync(...)` calls only — fully-buffered JSON bodies.          |
-| `idleTimeout`    | Time-to-first-byte **and** the gap since the most recently received byte. | Stream-producing calls only — `DownloadSpec`/`SseSpec` (`download()`/`sse()`). |
+| Concept          | Bounds                                                                    | Applies to                                                                                                                                                                                                                    |
+|------------------|---------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `connectTimeout` | Time to establish the TCP connection.                                     | Every request.                                                                                                                                                                                                                |
+| `readTimeout`    | Time from request sent to the full response received.                     | `send(...)`/`sendAsync(...)` calls only — fully-buffered JSON bodies.  Each non-streaming spec (`GetSpec`/`PostSpec`/`PutSpec`/`PatchSpec`/`DeleteSpec`/`HeadSpec`) also exposes a per-call `readTimeout(Duration)` override. |
+| `idleTimeout`    | Time-to-first-byte **and** the gap since the most recently received byte. | Stream-producing calls only — `DownloadSpec`/`SseSpec` (`download()`/`sse()`).                                                                                                                                                |
 
 `idleTimeout` is the sole timeout concept for a streamed response — there is no
 separate first-byte-only knob anywhere in this library. It feeds two mechanisms with
@@ -140,6 +140,13 @@ stream-producing call unless overridden. A per-call `idleTimeout(Duration)` over
 also available directly on `DownloadSpec`/`SseSpec`, for a single slow or bulky endpoint
 that shouldn't force loosening the default for every other call made through the same
 `Client`.
+
+`ClientConfiguration.readTimeout()` is the equivalent connection-wide default for
+non-streaming calls. A per-call `readTimeout(Duration)` override is available on each of
+`GetSpec`/`PostSpec`/`PutSpec`/`PatchSpec`/`DeleteSpec`/`HeadSpec`, for the same
+reason — e.g. a long-polling `GET` endpoint the server may hold open for up to 30
+seconds waiting for data, without forcing that longer timeout onto every other call made
+through the same `Client`.
 
 ---
 
@@ -214,6 +221,14 @@ Adds a cookie to the request.
 
 ### `security(SecurityProvider provider)`
 Overrides the default security provider for this individual request.
+
+### `readTimeout(Duration timeout)`
+Overrides, for this call only, the connection-wide `ClientConfiguration#readTimeout()`
+default. See
+[Timeouts — `connectTimeout` vs. `readTimeout` vs. `idleTimeout`](#timeouts--connecttimeout-vs-readtimeout-vs-idletimeout)
+above for the full mechanism. Useful when a single endpoint is known to be slower than
+the rest — e.g. a long-polling `GET` — without forcing that longer timeout onto every
+other call made through the same `Client`.
 
 ---
 

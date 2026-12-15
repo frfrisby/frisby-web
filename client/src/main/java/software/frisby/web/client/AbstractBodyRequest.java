@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
 import static software.frisby.web.client.RequestConstants.*;
@@ -127,6 +128,11 @@ abstract class AbstractBodyRequest<S> {
 
     public S security(SecurityProvider provider) {
         state.security(provider);
+        return self();
+    }
+
+    public S readTimeout(Duration timeout) {
+        state.readTimeout(timeout);
         return self();
     }
 
@@ -302,7 +308,7 @@ abstract class AbstractBodyRequest<S> {
                 bodyPublisher,
                 acceptJson,
                 acceptEncoding,
-                engine.configuration().readTimeout()
+                state.resolveReadTimeout(engine.configuration().readTimeout())
         );
 
         if (null != jsonBody) {
@@ -334,7 +340,7 @@ abstract class AbstractBodyRequest<S> {
                 bodyPublisher,
                 acceptJson,
                 acceptEncoding,
-                engine.configuration().readTimeout()
+                state.resolveReadTimeout(engine.configuration().readTimeout())
         );
 
         builder.header(Headers.CONTENT_TYPE, "application/x-www-form-urlencoded");

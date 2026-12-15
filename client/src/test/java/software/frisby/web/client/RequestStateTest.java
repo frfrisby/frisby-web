@@ -3,6 +3,7 @@ package software.frisby.web.client;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import software.frisby.core.validation.BlankValueException;
+import software.frisby.core.validation.DurationOutsideRangeException;
 import software.frisby.core.validation.MissingElementsException;
 import software.frisby.core.validation.NullValueException;
 import software.frisby.web.client.security.SecurityProvider;
@@ -371,6 +372,51 @@ class RequestStateTest {
             );
 
             assertEquals(NULL_PROVIDER_MSG, ex.getMessage());
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // readTimeout(Duration) / resolveReadTimeout(Duration)
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class ReadTimeout {
+        @Test
+        void nullTimeout_throwsNullValueException() {
+            RequestState state = new RequestState(null);
+
+            assertThrows(NullValueException.class, () -> state.readTimeout(null));
+        }
+
+        @Test
+        void zeroTimeout_throwsDurationOutsideRangeException() {
+            RequestState state = new RequestState(null);
+
+            assertThrows(DurationOutsideRangeException.class, () -> state.readTimeout(Duration.ZERO));
+        }
+
+        @Test
+        void negativeTimeout_throwsDurationOutsideRangeException() {
+            RequestState state = new RequestState(null);
+
+            assertThrows(DurationOutsideRangeException.class, () -> state.readTimeout(Duration.ofSeconds(-1)));
+        }
+
+        @Test
+        void noOverride_resolveReadTimeout_returnsDefault() {
+            RequestState state = new RequestState(null);
+            Duration defaultTimeout = Duration.ofSeconds(30);
+
+            assertEquals(defaultTimeout, state.resolveReadTimeout(defaultTimeout));
+        }
+
+        @Test
+        void withOverride_resolveReadTimeout_returnsOverride() {
+            RequestState state = new RequestState(null);
+            Duration override = Duration.ofSeconds(90);
+            state.readTimeout(override);
+
+            assertEquals(override, state.resolveReadTimeout(Duration.ofSeconds(30)));
         }
     }
 

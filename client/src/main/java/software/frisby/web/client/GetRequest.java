@@ -8,6 +8,7 @@ import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
 import static software.frisby.web.client.RequestConstants.RESPONSE_TYPE_ARGUMENT_NAME;
@@ -85,6 +86,12 @@ final class GetRequest implements GetSpec {
     }
 
     @Override
+    public GetSpec readTimeout(Duration timeout) {
+        state.readTimeout(timeout);
+        return this;
+    }
+
+    @Override
     public <T> HttpResponse<T> send(Class<T> responseType) {
         Values.notNull(RESPONSE_TYPE_ARGUMENT_NAME, responseType);
 
@@ -100,7 +107,7 @@ final class GetRequest implements GetSpec {
                                 HttpRequest.BodyPublishers.noBody(),
                                 true,
                                 DefaultClientConfiguration.acceptEncoding(engine.configuration().decompressors()),
-                                engine.configuration().readTimeout()
+                                state.resolveReadTimeout(engine.configuration().readTimeout())
                         )
                 ),
                 JsonBodyHandler.of(
@@ -129,7 +136,7 @@ final class GetRequest implements GetSpec {
                                 HttpRequest.BodyPublishers.noBody(),
                                 true,
                                 DefaultClientConfiguration.acceptEncoding(engine.configuration().decompressors()),
-                                engine.configuration().readTimeout()
+                                state.resolveReadTimeout(engine.configuration().readTimeout())
                         )
                 ),
                 JsonBodyHandler.of(
@@ -158,7 +165,7 @@ final class GetRequest implements GetSpec {
                                 HttpRequest.BodyPublishers.noBody(),
                                 true,
                                 DefaultClientConfiguration.acceptEncoding(engine.configuration().decompressors()),
-                                engine.configuration().readTimeout()
+                                state.resolveReadTimeout(engine.configuration().readTimeout())
                         )
                 ),
                 JsonBodyHandler.of(
@@ -187,7 +194,7 @@ final class GetRequest implements GetSpec {
                                 HttpRequest.BodyPublishers.noBody(),
                                 true,
                                 DefaultClientConfiguration.acceptEncoding(engine.configuration().decompressors()),
-                                engine.configuration().readTimeout()
+                                state.resolveReadTimeout(engine.configuration().readTimeout())
                         )
                 ),
                 JsonBodyHandler.of(
