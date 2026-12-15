@@ -47,6 +47,13 @@ public interface ClientConfiguration {
 
     /**
      * Returns the maximum time to wait for a response after a request has been sent.
+     * <p>
+     * This is the connection-wide default applied to every non-streaming request
+     * ({@code GetSpec}, {@code PostSpec}, {@code PutSpec}, {@code PatchSpec},
+     * {@code DeleteSpec}, {@code HeadSpec}). Each of those specs also exposes its own
+     * {@code readTimeout(Duration)} method to override this default for a single call
+     * — e.g. a long-polling {@code GET} endpoint that needs more time than the rest of
+     * the client's calls.
      *
      * @return The read timeout.
      */

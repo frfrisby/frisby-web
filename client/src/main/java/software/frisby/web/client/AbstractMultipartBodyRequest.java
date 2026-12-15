@@ -74,7 +74,7 @@ abstract class AbstractMultipartBodyRequest<S> extends AbstractBodyRequest<S> {
                 bodyPublisher,
                 acceptJson,
                 acceptEncoding,
-                engine.configuration().readTimeout()
+                state.resolveReadTimeout(engine.configuration().readTimeout())
         );
 
         builder.header(Headers.CONTENT_TYPE, MultipartBodyBuilder.contentType(boundary));

@@ -1,5 +1,6 @@
 package software.frisby.web.client;
 
+import software.frisby.core.validation.Durations;
 import software.frisby.core.validation.Sequences;
 import software.frisby.core.validation.Strings;
 import software.frisby.core.validation.Values;
@@ -38,6 +39,7 @@ final class RequestState {
     private static final String VALUES_ARGUMENT_NAME = "values";
     private static final String COOKIE_ARGUMENT_NAME = "cookie";
     private static final String PROVIDER_ARGUMENT_NAME = "provider";
+    private static final String TIMEOUT_ARGUMENT_NAME = "timeout";
 
     private static final Set<String> RESTRICTED_HEADERS = Set.of(
             "accept-encoding",
@@ -53,6 +55,7 @@ final class RequestState {
     private final List<HttpCookie> cookies;
     private String path;
     private SecurityProvider security;
+    private Duration readTimeout;
 
     RequestState(SecurityProvider defaultSecurity) {
         this.defaultSecurity = defaultSecurity;
@@ -61,6 +64,7 @@ final class RequestState {
         this.headers = new ArrayList<>();
         this.cookies = new ArrayList<>();
         this.security = null;
+        this.readTimeout = null;
     }
 
     /**
@@ -168,6 +172,23 @@ final class RequestState {
 
     void security(SecurityProvider provider) {
         this.security = Values.notNull(PROVIDER_ARGUMENT_NAME, provider);
+    }
+
+    void readTimeout(Duration timeout) {
+        this.readTimeout = Durations.positive(TIMEOUT_ARGUMENT_NAME, timeout);
+    }
+
+    /**
+     * Resolves the effective read timeout for this request: the per-call override set
+     * via {@link #readTimeout(Duration)}, or {@code defaultReadTimeout} when no override
+     * was set.
+     *
+     * @param defaultReadTimeout The connection-wide default from
+     *                           {@link ClientConfiguration#readTimeout()}.
+     * @return The effective read timeout to apply to this request.
+     */
+    Duration resolveReadTimeout(Duration defaultReadTimeout) {
+        return null != readTimeout ? readTimeout : defaultReadTimeout;
     }
 
     /**

@@ -5,6 +5,7 @@ import software.frisby.web.client.security.SecurityProvider;
 
 import java.net.HttpCookie;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -157,6 +158,24 @@ public interface DeleteSpec {
      * @throws software.frisby.core.validation.NullValueException if {@code provider} is null.
      */
     DeleteSpec security(SecurityProvider provider);
+
+    /**
+     * Overrides, for this call only, the maximum time to wait for a response after
+     * this request has been sent.
+     * <p>
+     * See {@link ClientConfiguration#readTimeout()} for the full explanation of what
+     * {@code readTimeout} bounds. When this method is never called, the connection-wide
+     * {@link ClientConfiguration#readTimeout()} default applies instead. Useful when
+     * this endpoint is known to be slower than the rest without forcing that longer
+     * timeout onto every other call made through the same {@link Client}.
+     *
+     * @param timeout The read timeout to apply to this request; must not be {@code
+     *                null} or negative.
+     * @return This spec instance.
+     * @throws software.frisby.core.validation.NullValueException            if {@code timeout} is null.
+     * @throws software.frisby.core.validation.DurationOutsideRangeException if {@code timeout} is not positive.
+     */
+    DeleteSpec readTimeout(Duration timeout);
 
     /**
      * Sends the {@code DELETE} request.

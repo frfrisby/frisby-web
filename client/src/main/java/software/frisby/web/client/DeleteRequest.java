@@ -6,6 +6,7 @@ import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -81,6 +82,12 @@ final class DeleteRequest implements DeleteSpec {
     }
 
     @Override
+    public DeleteSpec readTimeout(Duration timeout) {
+        state.readTimeout(timeout);
+        return this;
+    }
+
+    @Override
     public HttpResponse<Void> send() {
         URI uri = state.resolveUri(engine.configuration().uri());
 
@@ -89,7 +96,7 @@ final class DeleteRequest implements DeleteSpec {
                 uri,
                 () -> OutboundRequest.of(state.buildRequest(
                         uri, DELETE, HttpRequest.BodyPublishers.noBody(),
-                        false, null, engine.configuration().readTimeout()
+                        false, null, state.resolveReadTimeout(engine.configuration().readTimeout())
                 )),
                 RequestState.voidBodyHandler(DELETE, uri)
         );
@@ -104,7 +111,7 @@ final class DeleteRequest implements DeleteSpec {
                 uri,
                 () -> OutboundRequest.of(state.buildRequest(
                         uri, DELETE, HttpRequest.BodyPublishers.noBody(),
-                        false, null, engine.configuration().readTimeout()
+                        false, null, state.resolveReadTimeout(engine.configuration().readTimeout())
                 )),
                 RequestState.voidBodyHandler(DELETE, uri)
         );
