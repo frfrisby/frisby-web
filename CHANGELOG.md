@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/frfrisby/frisby-web/compare/v1.8.0...v1.9.0) (2026-12-22)
+
+
+### Features
+
+* **client:** Add tag(String, String) for low-cardinality metric labels across all verb specs. ([#104](https://github.com/frfrisby/frisby-web/issues/104)) ([0ab67fc](https://github.com/frfrisby/frisby-web/commit/0ab67fc3e2694e73591dd581e1ad9448fc5e8cc9))
+
 ## [1.8.0](https://github.com/frfrisby/frisby-web/compare/v1.7.0...v1.8.0) (2026-12-15)
 
 
