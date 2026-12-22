@@ -545,6 +545,22 @@ class ClientHttpVerbTest {
         }
 
         /**
+         * Per-request {@code tag()} — verifies the fluent method is wired through to
+         * {@link RequestState} (via {@link AbstractBodyRequest}) without disrupting the
+         * normal success path.
+         */
+        @Test
+        void tagOverride_isAccepted() {
+            HttpResponse<Person> response = client.post()
+                    .path("/persons")
+                    .tag("operation", "CreatePerson")
+                    .body(new CreatePersonRequest("Test", "test@test.com"))
+                    .send(Person.class);
+
+            assertEquals(201, response.statusCode());
+        }
+
+        /**
          * No body set before {@code send()} — {@code buildJsonRequest} uses
          * {@code noBody()} publisher and omits {@code Content-Type}.  Jersey injects
          * {@code null} for the entity parameter, the resource method NPEs, and the
@@ -751,6 +767,22 @@ class ClientHttpVerbTest {
             HttpResponse<Person> response = client.put()
                     .path("/persons/{id}", "id", "person-1")
                     .readTimeout(Duration.ofSeconds(5))
+                    .body(new UpdatePersonRequest("Updated", "updated@test.com"))
+                    .send(Person.class);
+
+            assertEquals(200, response.statusCode());
+        }
+
+        /**
+         * Per-request {@code tag()} — verifies the fluent method is wired through to
+         * {@link RequestState} (via {@link AbstractBodyRequest}) without disrupting the
+         * normal success path.
+         */
+        @Test
+        void tagOverride_isAccepted() {
+            HttpResponse<Person> response = client.put()
+                    .path("/persons/{id}", "id", "person-1")
+                    .tag("operation", "UpdatePerson")
                     .body(new UpdatePersonRequest("Updated", "updated@test.com"))
                     .send(Person.class);
 
@@ -996,6 +1028,22 @@ class ClientHttpVerbTest {
         }
 
         /**
+         * Per-request {@code tag()} — verifies the fluent method is wired through to
+         * {@link RequestState} (via {@link AbstractBodyRequest}) without disrupting the
+         * normal success path.
+         */
+        @Test
+        void tagOverride_isAccepted() {
+            HttpResponse<Person> response = client.patch()
+                    .path("/persons/{id}", "id", "person-1")
+                    .tag("operation", "PatchPerson")
+                    .body(new UpdatePersonRequest("Patched", "patched@test.com"))
+                    .send(Person.class);
+
+            assertEquals(200, response.statusCode());
+        }
+
+        /**
          * {@code send(GenericType)} terminal — verifies the generic-type overload is wired
          * correctly.
          */
@@ -1233,6 +1281,21 @@ class ClientHttpVerbTest {
 
             assertEquals(204, response.statusCode());
         }
+
+        /**
+         * Per-request {@code tag()} — verifies the fluent method is wired through to
+         * {@link RequestState} (via {@link DeleteRequest}) without disrupting the
+         * normal success path.
+         */
+        @Test
+        void tagOverride_isAccepted() {
+            HttpResponse<Void> response = client.delete()
+                    .path("/persons/{id}", "id", "person-1")
+                    .tag("operation", "DeletePerson")
+                    .send();
+
+            assertEquals(204, response.statusCode());
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -1386,6 +1449,21 @@ class ClientHttpVerbTest {
             HttpResponse<Void> response = client.head()
                     .path("/persons/{id}", "id", "person-1")
                     .readTimeout(Duration.ofSeconds(5))
+                    .send();
+
+            assertEquals(200, response.statusCode());
+        }
+
+        /**
+         * Per-request {@code tag()} — verifies the fluent method is wired through to
+         * {@link RequestState} (via {@link HeadRequest}) without disrupting the normal
+         * success path.
+         */
+        @Test
+        void tagOverride_isAccepted() {
+            HttpResponse<Void> response = client.head()
+                    .path("/persons/{id}", "id", "person-1")
+                    .tag("operation", "HeadPerson")
                     .send();
 
             assertEquals(200, response.statusCode());
