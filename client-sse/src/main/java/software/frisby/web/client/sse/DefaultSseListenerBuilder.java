@@ -187,6 +187,11 @@ final class DefaultSseListenerBuilder implements SseListenerBuilder {
         return applyNavigation(spec -> spec.security(provider));
     }
 
+    @Override
+    public SseListenerBuilder tag(String key, String value) {
+        return applyNavigation(spec -> spec.tag(key, value));
+    }
+
 
     @Override
     public SseListenerBuilder lastEventId(String id) {

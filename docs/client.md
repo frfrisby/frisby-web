@@ -231,6 +231,9 @@ All specs support:
 - `security(SecurityProvider)` — per-request security override
 - `readTimeout(Duration)` — per-call override of the configured `readTimeout()` default (e.g. a
   long-polling `GET` endpoint that needs more time than the rest of the client's calls)
+- `tag(String, String)` — attaches a low-cardinality metric label to the request; additive,
+  flows through to `RequestCompletedEvent#tags()` / `RequestFailedEvent#tags()` (see
+  [Observability — ClientEventListener](#16-observability--clienteventlistener))
 
 `GET`, `HEAD`, and `DELETE` additionally support `send(GenericType<T>)` for generic
 response types.  `POST`, `PUT`, and `PATCH` also support `compress()` /
@@ -764,17 +767,42 @@ Client client = Client.builder()
 | `statusCode()` | `OptionalInt`         | HTTP status code; empty for transport failures                           |
 | `latency()`    | `Duration`            | Wall-clock time from send to response (or failure)                       |
 | `exception()`  | `Optional<Throwable>` | The exception for transport or HTTP error responses; empty for successes |
+| `tags()`       | `Map<String, String>` | Caller-supplied metric labels from `tag(String, String)`; empty if none  |
 
 `RequestFailedEvent` fields:
 
-| Field            | Type                | Description                                                                  |
-|------------------|---------------------|------------------------------------------------------------------------------|
-| `method()`       | `String`            | HTTP method (`"GET"`, `"POST"`, etc.)                                        |
-| `uri()`          | `URI`               | The full request URI                                                         |
-| `statusCode()`   | `Optional<Integer>` | HTTP status code; empty for transport failures                               |
-| `latency()`      | `Duration`          | Wall-clock time from send to failure                                         |
-| `cause()`        | `Throwable`         | The exception                                                                |
-| `retryAttempt()` | `Optional<Integer>` | 1-based attempt number when in a retry context; empty when no policy applies |
+| Field            | Type                  | Description                                                                  |
+|------------------|-----------------------|------------------------------------------------------------------------------|
+| `method()`       | `String`              | HTTP method (`"GET"`, `"POST"`, etc.)                                        |
+| `uri()`          | `URI`                 | The full request URI                                                         |
+| `statusCode()`   | `Optional<Integer>`   | HTTP status code; empty for transport failures                               |
+| `latency()`      | `Duration`            | Wall-clock time from send to failure                                         |
+| `cause()`        | `Throwable`           | The exception                                                                |
+| `retryAttempt()` | `Optional<Integer>`   | 1-based attempt number when in a retry context; empty when no policy applies |
+| `tags()`         | `Map<String, String>` | Caller-supplied metric labels from `tag(String, String)`; empty if none      |
+
+### Low-cardinality metric labels via `tag(String, String)`
+
+Every verb spec (`GetSpec`, `PostSpec`, `PutSpec`, `PatchSpec`, `DeleteSpec`, `HeadSpec`,
+`DownloadSpec`, `SseSpec`) exposes `tag(String key, String value)`.  It's additive — call
+it multiple times to attach several labels — and a duplicate key overwrites the previous
+value.  This is purely a convenience for metrics publishing: rather than reverse-engineering
+an operation name from `event.uri()` (which often contains high-cardinality path
+identifiers), tag the call with a stable, low-cardinality label and read it back from
+`event.tags()`:
+
+```java
+client.get()
+        .path("/users/{id}", "id", userId)
+        .tag("operation", "GetUser")
+        .send(User.class);
+
+// In the listener:
+public void onRequestCompleted(RequestCompletedEvent event) {
+    event.tags().forEach(metrics::tag);     // e.g. tag("operation", "GetUser")
+    metrics.record(event.method(), event.statusCode().orElse(0), event.latency());
+}
+```
 
 ### `onRequestFailed` fires once per attempt when retries are configured
 

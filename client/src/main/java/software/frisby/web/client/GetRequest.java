@@ -86,6 +86,12 @@ final class GetRequest implements GetSpec {
     }
 
     @Override
+    public GetSpec tag(String key, String value) {
+        state.tag(key, value);
+        return this;
+    }
+
+    @Override
     public GetSpec readTimeout(Duration timeout) {
         state.readTimeout(timeout);
         return this;
@@ -108,7 +114,8 @@ final class GetRequest implements GetSpec {
                                 true,
                                 DefaultClientConfiguration.acceptEncoding(engine.configuration().decompressors()),
                                 state.resolveReadTimeout(engine.configuration().readTimeout())
-                        )
+                        ),
+                        state.tags()
                 ),
                 JsonBodyHandler.of(
                         engine.configuration().serializer(),
@@ -137,7 +144,8 @@ final class GetRequest implements GetSpec {
                                 true,
                                 DefaultClientConfiguration.acceptEncoding(engine.configuration().decompressors()),
                                 state.resolveReadTimeout(engine.configuration().readTimeout())
-                        )
+                        ),
+                        state.tags()
                 ),
                 JsonBodyHandler.of(
                         engine.configuration().serializer(),
@@ -166,7 +174,8 @@ final class GetRequest implements GetSpec {
                                 true,
                                 DefaultClientConfiguration.acceptEncoding(engine.configuration().decompressors()),
                                 state.resolveReadTimeout(engine.configuration().readTimeout())
-                        )
+                        ),
+                        state.tags()
                 ),
                 JsonBodyHandler.of(
                         engine.configuration().serializer(),
@@ -195,7 +204,8 @@ final class GetRequest implements GetSpec {
                                 true,
                                 DefaultClientConfiguration.acceptEncoding(engine.configuration().decompressors()),
                                 state.resolveReadTimeout(engine.configuration().readTimeout())
-                        )
+                        ),
+                        state.tags()
                 ),
                 JsonBodyHandler.of(
                         engine.configuration().serializer(),

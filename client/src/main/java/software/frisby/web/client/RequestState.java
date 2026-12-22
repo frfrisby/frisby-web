@@ -16,6 +16,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,6 +42,7 @@ final class RequestState {
     private static final String COOKIE_ARGUMENT_NAME = "cookie";
     private static final String PROVIDER_ARGUMENT_NAME = "provider";
     private static final String TIMEOUT_ARGUMENT_NAME = "timeout";
+    private static final String KEY_ARGUMENT_NAME = "key";
 
     private static final Set<String> RESTRICTED_HEADERS = Set.of(
             "accept-encoding",
@@ -53,6 +56,7 @@ final class RequestState {
     private final List<Map.Entry<String, String>> queryParameters;
     private final List<Map.Entry<String, String>> headers;
     private final List<HttpCookie> cookies;
+    private final Map<String, String> tags;
     private String path;
     private SecurityProvider security;
     private Duration readTimeout;
@@ -63,6 +67,7 @@ final class RequestState {
         this.queryParameters = new ArrayList<>();
         this.headers = new ArrayList<>();
         this.cookies = new ArrayList<>();
+        this.tags = new LinkedHashMap<>();
         this.security = null;
         this.readTimeout = null;
     }
@@ -189,6 +194,29 @@ final class RequestState {
      */
     Duration resolveReadTimeout(Duration defaultReadTimeout) {
         return null != readTimeout ? readTimeout : defaultReadTimeout;
+    }
+
+    /**
+     * Adds a caller-supplied tag, surfaced on the terminal
+     * {@link software.frisby.web.client.event.RequestCompletedEvent} /
+     * {@link software.frisby.web.client.event.RequestFailedEvent} fired for this
+     * request. Calling this with a key that was already set overwrites the previous
+     * value for that key, matching {@link Map#put} semantics.
+     *
+     * @param key   The tag key; must not be blank.
+     * @param value The tag value; must not be blank.
+     */
+    void tag(String key, String value) {
+        this.tags.put(Strings.notBlank(KEY_ARGUMENT_NAME, key), Strings.notBlank(VALUE_ARGUMENT_NAME, value));
+    }
+
+    /**
+     * Returns an unmodifiable view of the tags accumulated so far, in insertion order.
+     *
+     * @return The accumulated {@code key → value} tags.
+     */
+    Map<String, String> tags() {
+        return Collections.unmodifiableMap(tags);
     }
 
     /**

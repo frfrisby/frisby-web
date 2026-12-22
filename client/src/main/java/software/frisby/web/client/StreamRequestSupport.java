@@ -101,6 +101,10 @@ final class StreamRequestSupport {
         this.idleTimeout = Durations.positive(TIMEOUT_ARGUMENT_NAME, timeout);
     }
 
+    void tag(String key, String value) {
+        state.tag(key, value);
+    }
+
     /**
      * Sends the request synchronously and returns the response body as a watchdog-
      * tracked {@link InputStream}.
@@ -115,7 +119,7 @@ final class StreamRequestSupport {
         return engine.send(
                 GET,
                 uri,
-                () -> OutboundRequest.of(buildRequest(uri, effectiveIdleTimeout)),
+                () -> OutboundRequest.of(buildRequest(uri, effectiveIdleTimeout), state.tags()),
                 bodyHandler(uri, effectiveIdleTimeout)
         );
     }
@@ -133,7 +137,7 @@ final class StreamRequestSupport {
         return engine.sendAsync(
                 GET,
                 uri,
-                () -> OutboundRequest.of(buildRequest(uri, effectiveIdleTimeout)),
+                () -> OutboundRequest.of(buildRequest(uri, effectiveIdleTimeout), state.tags()),
                 bodyHandler(uri, effectiveIdleTimeout)
         );
     }

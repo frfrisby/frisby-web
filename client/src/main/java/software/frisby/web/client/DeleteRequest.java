@@ -82,6 +82,12 @@ final class DeleteRequest implements DeleteSpec {
     }
 
     @Override
+    public DeleteSpec tag(String key, String value) {
+        state.tag(key, value);
+        return this;
+    }
+
+    @Override
     public DeleteSpec readTimeout(Duration timeout) {
         state.readTimeout(timeout);
         return this;
@@ -97,7 +103,7 @@ final class DeleteRequest implements DeleteSpec {
                 () -> OutboundRequest.of(state.buildRequest(
                         uri, DELETE, HttpRequest.BodyPublishers.noBody(),
                         false, null, state.resolveReadTimeout(engine.configuration().readTimeout())
-                )),
+                ), state.tags()),
                 RequestState.voidBodyHandler(DELETE, uri)
         );
     }
@@ -112,7 +118,7 @@ final class DeleteRequest implements DeleteSpec {
                 () -> OutboundRequest.of(state.buildRequest(
                         uri, DELETE, HttpRequest.BodyPublishers.noBody(),
                         false, null, state.resolveReadTimeout(engine.configuration().readTimeout())
-                )),
+                ), state.tags()),
                 RequestState.voidBodyHandler(DELETE, uri)
         );
     }

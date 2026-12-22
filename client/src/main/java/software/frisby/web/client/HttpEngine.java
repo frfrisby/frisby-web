@@ -233,7 +233,8 @@ final class HttpEngine {
                 outbound.request().method(),
                 outbound.request().uri(),
                 response.statusCode(),
-                latency
+                latency,
+                outbound.tags()
         ));
     }
 
@@ -252,7 +253,8 @@ final class HttpEngine {
                                 outbound.request().uri(),
                                 hre.statusCode(),
                                 latency,
-                                hre
+                                hre,
+                                outbound.tags()
                         ),
                         attempt
                 )
@@ -278,7 +280,8 @@ final class HttpEngine {
                                     outbound.request().method(),
                                     outbound.request().uri(),
                                     latency,
-                                    ex
+                                    ex,
+                                    outbound.tags()
                             ),
                             attempt
                     )
@@ -423,7 +426,8 @@ final class HttpEngine {
                                 request.method(),
                                 request.uri(),
                                 response.statusCode(),
-                                latency
+                                latency,
+                                outbound.tags()
                         ));
 
                         return response;
@@ -439,7 +443,7 @@ final class HttpEngine {
 
                         fireRequestFailed(
                                 buildFailedEvent(
-                                        RequestFailedEvent.httpFailure(request.method(), request.uri(), hre.statusCode(), latency, hre),
+                                        RequestFailedEvent.httpFailure(request.method(), request.uri(), hre.statusCode(), latency, hre, outbound.tags()),
                                         retryAttempt
                                 )
                         );
@@ -452,7 +456,7 @@ final class HttpEngine {
 
                         fireRequestFailed(
                                 buildFailedEvent(
-                                        RequestFailedEvent.transportFailure(request.method(), request.uri(), latency, cause),
+                                        RequestFailedEvent.transportFailure(request.method(), request.uri(), latency, cause, outbound.tags()),
                                         retryAttempt
                                 )
                         );

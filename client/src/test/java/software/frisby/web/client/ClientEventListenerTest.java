@@ -20,6 +20,7 @@ import software.frisby.web.test.log.SystemLogVerifier;
 
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -182,6 +183,107 @@ class ClientEventListenerTest {
             assertTrue(captured.get().statusCode().isPresent());
             assertEquals(404, captured.get().statusCode().getAsInt());
             assertInstanceOf(NotFoundException.class, captured.get().cause());
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Exception safety
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class Tags {
+        @Test
+        void noTagCalls_tagsIsEmptyOnCompletedEvent() {
+            AtomicReference<RequestCompletedEvent> captured = new AtomicReference<>();
+
+            Client client = clientWith(new ClientEventListener() {
+                @Override
+                public void onRequestCompleted(RequestCompletedEvent event) {
+                    captured.set(event);
+                }
+
+                @Override
+                public void onRequestFailed(RequestFailedEvent event) {
+                }
+            });
+
+            client.get().path("/persons/{id}", "id", "person-1").send(Person.class);
+
+            assertEquals(Map.of(), captured.get().tags());
+        }
+
+        @Test
+        void tagCalls_flowThroughToCompletedEvent() {
+            AtomicReference<RequestCompletedEvent> captured = new AtomicReference<>();
+
+            Client client = clientWith(new ClientEventListener() {
+                @Override
+                public void onRequestCompleted(RequestCompletedEvent event) {
+                    captured.set(event);
+                }
+
+                @Override
+                public void onRequestFailed(RequestFailedEvent event) {
+                }
+            });
+
+            client.get()
+                    .path("/persons/{id}", "id", "person-1")
+                    .tag("operation", "GetPerson")
+                    .tag("team", "Acme")
+                    .send(Person.class);
+
+            assertEquals(Map.of("operation", "GetPerson", "team", "Acme"), captured.get().tags());
+        }
+
+        @Test
+        void tagCalls_flowThroughToFailedEvent() {
+            AtomicReference<RequestFailedEvent> captured = new AtomicReference<>();
+
+            Client client = clientWith(new ClientEventListener() {
+                @Override
+                public void onRequestCompleted(RequestCompletedEvent event) {
+                }
+
+                @Override
+                public void onRequestFailed(RequestFailedEvent event) {
+                    captured.set(event);
+                }
+            });
+
+            assertThrows(
+                    NotFoundException.class,
+                    () -> client.get()
+                            .path("/persons/{id}", "id", "not-found")
+                            .tag("operation", "GetPerson")
+                            .send(Person.class)
+            );
+
+            assertEquals(Map.of("operation", "GetPerson"), captured.get().tags());
+        }
+
+        @Test
+        void duplicateTagKey_overwritesPreviousValue() {
+            AtomicReference<RequestCompletedEvent> captured = new AtomicReference<>();
+
+            Client client = clientWith(new ClientEventListener() {
+                @Override
+                public void onRequestCompleted(RequestCompletedEvent event) {
+                    captured.set(event);
+                }
+
+                @Override
+                public void onRequestFailed(RequestFailedEvent event) {
+                }
+            });
+
+            client.get()
+                    .path("/persons/{id}", "id", "person-1")
+                    .tag("operation", "ListPersons")
+                    .tag("operation", "GetPerson")
+                    .send(Person.class);
+
+            assertEquals(Map.of("operation", "GetPerson"), captured.get().tags());
         }
     }
 

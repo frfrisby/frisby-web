@@ -1,12 +1,16 @@
 package software.frisby.web.client.event;
 
 import software.frisby.core.validation.Durations;
+import software.frisby.core.validation.Maps;
 import software.frisby.core.validation.Numbers;
 import software.frisby.core.validation.Strings;
 import software.frisby.core.validation.Values;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Published by the client after a request completes successfully — that is, the server
@@ -23,12 +27,16 @@ import java.time.Duration;
  *                   response headers were fully received.  For asynchronous requests,
  *                   this is the time until the {@link java.util.concurrent.CompletableFuture}
  *                   completed.
+ * @param tags       The caller-supplied {@code tag(key, value)} values attached to the
+ *                   originating request, in the order they were set.  Empty when the
+ *                   caller set none.
  * @see ClientEventListener#onRequestCompleted(RequestCompletedEvent)
  */
 public record RequestCompletedEvent(String method,
                                     URI uri,
                                     int statusCode,
-                                    Duration latency) {
+                                    Duration latency,
+                                    Map<String, String> tags) {
     /**
      * Compact constructor — validates that all fields satisfy their documented constraints.
      *
@@ -36,9 +44,12 @@ public record RequestCompletedEvent(String method,
      * @param uri        the request URI; must not be {@code null}
      * @param statusCode the HTTP status code; must not be negative
      * @param latency    the request latency; must not be {@code null} or negative
+     * @param tags       the caller-supplied tags; must not be {@code null}, and must
+     *                   not contain {@code null} keys or values
      * @throws software.frisby.core.validation.BlankValueException               if {@code method} is blank.
-     * @throws software.frisby.core.validation.NullValueException                if {@code uri} or
-     *                                                                           {@code latency} is
+     * @throws software.frisby.core.validation.NullValueException                if {@code uri},
+     *                                                                           {@code latency}, or
+     *                                                                           {@code tags} is
      *                                                                           {@code null}.
      * @throws software.frisby.core.validation.NumericValueOutsideRangeException if {@code statusCode} is negative.
      * @throws software.frisby.core.validation.DurationOutsideRangeException     if {@code latency} is negative.
@@ -48,6 +59,7 @@ public record RequestCompletedEvent(String method,
         Values.notNull("uri", uri);
         Numbers.notNegative("statusCode", statusCode);
         Durations.notNegative("latency", latency);
+        tags = Collections.unmodifiableMap(new LinkedHashMap<>(Maps.minSize("tags", tags, 0)));
     }
 
     /**

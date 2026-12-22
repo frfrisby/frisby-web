@@ -230,6 +230,16 @@ above for the full mechanism. Useful when a single endpoint is known to be slowe
 the rest — e.g. a long-polling `GET` — without forcing that longer timeout onto every
 other call made through the same `Client`.
 
+### `tag(String key, String value)`
+Attaches a low-cardinality metric label to this request. Additive — call multiple times
+to attach multiple labels; a duplicate `key` overwrites the previously set value. Flows
+through unchanged to `RequestCompletedEvent#tags()` / `RequestFailedEvent#tags()` as a
+`Map<String, String>`. Available on every verb spec (`GetSpec`, `PostSpec`, `PutSpec`,
+`PatchSpec`, `DeleteSpec`, `HeadSpec`, `DownloadSpec`, `SseSpec`). Intended purely for
+metrics-publishing convenience — e.g. tagging a call with its operation name
+(`"GetUser"`) so a `ClientEventListener` can report it without reverse-engineering it
+from `event.uri()`, which often contains high-cardinality path identifiers.
+
 ---
 
 ## `GetSpec`
@@ -349,6 +359,7 @@ DownloadSpec header(String name, String value)
 DownloadSpec header(String name, String... values)
 DownloadSpec cookie(HttpCookie cookie)
 DownloadSpec security(SecurityProvider provider)
+DownloadSpec tag(String key, String value)
 DownloadSpec idleTimeout(Duration timeout)
 
 HttpResponse<InputStream>                    stream()
@@ -477,11 +488,12 @@ eligible for retry, `onRequestFailed` fires **once per failed attempt**.  Use
 
 ### `RequestCompletedEvent` (record)
 ```
-method()      String    — "GET", "POST", etc.
-uri()         URI       — full resolved URI including query parameters
-statusCode()  int       — HTTP response status code
-latency()     Duration  — time from send to response headers fully received
-successful()  boolean   — true for 2xx
+method()      String                — "GET", "POST", etc.
+uri()         URI                   — full resolved URI including query parameters
+statusCode()  int                   — HTTP response status code
+latency()     Duration              — time from send to response headers fully received
+successful()  boolean               — true for 2xx
+tags()        Map<String, String>   — caller-supplied labels from tag(String, String); empty if none
 ```
 
 ### `RequestFailedEvent` (record)
@@ -496,6 +508,7 @@ retryAttempt()  Optional<Integer>  — 1-based attempt number when in a retry co
                                      ineligible (non-replayable multipart body — see
                                      FormData#isReplayable() — or non-idempotent method
                                      without allowNonIdempotent())
+tags()          Map<String, String> — caller-supplied labels from tag(String, String); empty if none
 ```
 
 Factory methods:

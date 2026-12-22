@@ -169,6 +169,27 @@ public interface SseListenerBuilder {
     SseListenerBuilder security(SecurityProvider provider);
 
     /**
+     * Attaches a caller-supplied metric tag to this connection's requests, including
+     * every reconnect attempt — a thin passthrough to
+     * {@link software.frisby.web.client.SseSpec#tag(String, String)}, applied via the
+     * same replayed navigation template as {@link #path}/{@link #header}/etc.
+     * <p>
+     * Surfaced via {@link software.frisby.web.client.event.RequestCompletedEvent#tags()} /
+     * {@link software.frisby.web.client.event.RequestFailedEvent#tags()} on the terminal
+     * event fired for each connection attempt. Intended for low-cardinality operation
+     * labels (e.g. {@code tag("operation", "StreamOrders")}) that are far cheaper to key
+     * metrics on than the full request URI. Calling this multiple times accumulates tags;
+     * calling it again with a key already set overwrites the previous value for that key.
+     *
+     * @param key   The tag key; must not be blank.
+     * @param value The tag value; must not be blank.
+     * @return This builder instance.
+     * @throws software.frisby.core.validation.NullValueException  if {@code key} or {@code value} is null.
+     * @throws software.frisby.core.validation.BlankValueException if {@code key} or {@code value} is blank.
+     */
+    SseListenerBuilder tag(String key, String value);
+
+    /**
      * Sets the maximum time this connection will tolerate receiving <strong>no bytes at
      * all</strong>. Not just no complete, dispatchable event, but not even a single
      * {@code : comment} heartbeat line — before treating the connection as silently dead
