@@ -148,6 +148,20 @@ reason — e.g. a long-polling `GET` endpoint the server may hold open for up to
 seconds waiting for data, without forcing that longer timeout onto every other call made
 through the same `Client`.
 
+### Large file uploads via multipart `FormData`
+
+There is no separate upload-side watchdog or stall timeout analogous to `idleTimeout`.
+Multipart bodies (`PostSpec`/`PutSpec`/`PatchSpec` with a `FormData` body) stream
+directly from the file/stream part via the JDK `HttpClient`'s body publisher, and
+`readTimeout` bounds that entire exchange — including the time spent writing the body,
+not just the time spent waiting for a response afterward. For an endpoint expected to
+receive large uploads, set a per-call `readTimeout(Duration)` generous enough to cover
+the slowest upload it will see (it can be computed dynamically, e.g. from the known or
+expected payload size) rather than raising the connection-wide default. Because the
+override is scoped to a single call, this does not force a longer timeout onto any other
+endpoint made through the same `Client` — the exact problem with a single global,
+request-wide timeout applied uniformly to every call regardless of payload size.
+
 ---
 
 ## Logging configuration — `ClientLoggingConfiguration` / `ClientLoggingConfigurationBuilder`
@@ -229,6 +243,16 @@ default. See
 above for the full mechanism. Useful when a single endpoint is known to be slower than
 the rest — e.g. a long-polling `GET` — without forcing that longer timeout onto every
 other call made through the same `Client`.
+
+### `tag(String key, String value)`
+Attaches a low-cardinality metric label to this request. Additive — call multiple times
+to attach multiple labels; a duplicate `key` overwrites the previously set value. Flows
+through unchanged to `RequestCompletedEvent#tags()` / `RequestFailedEvent#tags()` as a
+`Map<String, String>`. Available on every verb spec (`GetSpec`, `PostSpec`, `PutSpec`,
+`PatchSpec`, `DeleteSpec`, `HeadSpec`, `DownloadSpec`, `SseSpec`). Intended purely for
+metrics-publishing convenience — e.g. tagging a call with its operation name
+(`"GetUser"`) so a `ClientEventListener` can report it without reverse-engineering it
+from `event.uri()`, which often contains high-cardinality path identifiers.
 
 ---
 
@@ -349,6 +373,7 @@ DownloadSpec header(String name, String value)
 DownloadSpec header(String name, String... values)
 DownloadSpec cookie(HttpCookie cookie)
 DownloadSpec security(SecurityProvider provider)
+DownloadSpec tag(String key, String value)
 DownloadSpec idleTimeout(Duration timeout)
 
 HttpResponse<InputStream>                    stream()
@@ -477,11 +502,12 @@ eligible for retry, `onRequestFailed` fires **once per failed attempt**.  Use
 
 ### `RequestCompletedEvent` (record)
 ```
-method()      String    — "GET", "POST", etc.
-uri()         URI       — full resolved URI including query parameters
-statusCode()  int       — HTTP response status code
-latency()     Duration  — time from send to response headers fully received
-successful()  boolean   — true for 2xx
+method()      String                — "GET", "POST", etc.
+uri()         URI                   — full resolved URI including query parameters
+statusCode()  int                   — HTTP response status code
+latency()     Duration              — time from send to response headers fully received
+successful()  boolean               — true for 2xx
+tags()        Map<String, String>   — caller-supplied labels from tag(String, String); empty if none
 ```
 
 ### `RequestFailedEvent` (record)
@@ -496,6 +522,7 @@ retryAttempt()  Optional<Integer>  — 1-based attempt number when in a retry co
                                      ineligible (non-replayable multipart body — see
                                      FormData#isReplayable() — or non-idempotent method
                                      without allowNonIdempotent())
+tags()          Map<String, String> — caller-supplied labels from tag(String, String); empty if none
 ```
 
 Factory methods:

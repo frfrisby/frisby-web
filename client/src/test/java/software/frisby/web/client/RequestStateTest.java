@@ -12,6 +12,8 @@ import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -417,6 +419,106 @@ class RequestStateTest {
             state.readTimeout(override);
 
             assertEquals(override, state.resolveReadTimeout(Duration.ofSeconds(30)));
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // tag(String, String)
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class Tag {
+        private static final String NULL_KEY_MSG = "The 'key' value is invalid. The value must not be null.";
+        private static final String BLANK_KEY_MSG = "The 'key' value is invalid. The value must not contain only whitespace characters.";
+
+        @Test
+        void nullKey_throwsNullValueException() {
+            RequestState state = new RequestState(null);
+
+            NullValueException ex = assertThrows(
+                    NullValueException.class,
+                    () -> state.tag(null, "v")
+            );
+
+            assertEquals(NULL_KEY_MSG, ex.getMessage());
+        }
+
+        @Test
+        void blankKey_throwsBlankValueException() {
+            RequestState state = new RequestState(null);
+
+            BlankValueException ex = assertThrows(
+                    BlankValueException.class,
+                    () -> state.tag("   ", "v")
+            );
+
+            assertEquals(BLANK_KEY_MSG, ex.getMessage());
+        }
+
+        @Test
+        void nullValue_throwsNullValueException() {
+            RequestState state = new RequestState(null);
+
+            NullValueException ex = assertThrows(
+                    NullValueException.class,
+                    () -> state.tag("k", null)
+            );
+
+            assertEquals(NULL_VALUE_MSG, ex.getMessage());
+        }
+
+        @Test
+        void blankValue_throwsBlankValueException() {
+            RequestState state = new RequestState(null);
+
+            BlankValueException ex = assertThrows(
+                    BlankValueException.class,
+                    () -> state.tag("k", "   ")
+            );
+
+            assertEquals(BLANK_VALUE_MSG, ex.getMessage());
+        }
+
+        @Test
+        void noTags_tags_returnsEmptyMap() {
+            RequestState state = new RequestState(null);
+
+            assertEquals(Map.of(), state.tags());
+        }
+
+        @Test
+        void singleTag_tags_returnsThatTag() {
+            RequestState state = new RequestState(null);
+            state.tag("operation", "ListUsers");
+
+            assertEquals(Map.of("operation", "ListUsers"), state.tags());
+        }
+
+        @Test
+        void multipleTags_tags_returnsAllInInsertionOrder() {
+            RequestState state = new RequestState(null);
+            state.tag("operation", "ListUsers");
+            state.tag("team", "Acme");
+
+            assertEquals(Map.of("operation", "ListUsers", "team", "Acme"), state.tags());
+            assertEquals(List.of("operation", "team"), List.copyOf(state.tags().keySet()));
+        }
+
+        @Test
+        void duplicateKey_tags_overwritesPreviousValue() {
+            RequestState state = new RequestState(null);
+            state.tag("operation", "ListUsers");
+            state.tag("operation", "GetUser");
+
+            assertEquals(Map.of("operation", "GetUser"), state.tags());
+        }
+
+        @Test
+        void tags_returnsUnmodifiableMap() {
+            RequestState state = new RequestState(null);
+            state.tag("operation", "ListUsers");
+
+            assertThrows(UnsupportedOperationException.class, () -> state.tags().put("team", "Acme"));
         }
     }
 

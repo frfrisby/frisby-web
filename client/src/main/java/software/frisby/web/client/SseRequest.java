@@ -79,6 +79,12 @@ final class SseRequest implements SseSpec {
     }
 
     @Override
+    public SseSpec tag(String key, String value) {
+        support.tag(key, value);
+        return this;
+    }
+
+    @Override
     public SseSpec idleTimeout(Duration timeout) {
         support.idleTimeout(timeout);
         return this;

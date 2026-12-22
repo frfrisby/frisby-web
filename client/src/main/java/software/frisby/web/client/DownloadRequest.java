@@ -78,6 +78,12 @@ final class DownloadRequest implements DownloadSpec {
     }
 
     @Override
+    public DownloadSpec tag(String key, String value) {
+        support.tag(key, value);
+        return this;
+    }
+
+    @Override
     public DownloadSpec idleTimeout(Duration timeout) {
         support.idleTimeout(timeout);
         return this;

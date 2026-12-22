@@ -101,6 +101,7 @@ SseSpec header(String name, String value)
 SseSpec header(String name, String... values)
 SseSpec cookie(HttpCookie cookie)
 SseSpec security(SecurityProvider provider)
+SseSpec tag(String key, String value)
 SseSpec idleTimeout(Duration timeout)
 
 HttpResponse<InputStream>                    stream()
@@ -194,6 +195,7 @@ SseListenerBuilder header(String name, String value)
 SseListenerBuilder header(String name, String... values)
 SseListenerBuilder cookie(HttpCookie cookie)
 SseListenerBuilder security(SecurityProvider provider)                           // re-invoked on every reconnect
+SseListenerBuilder tag(String key, String value)                                 // thin passthrough to SseSpec#tag
 SseListenerBuilder idleTimeout(Duration timeout)                                 // enabled by default; see below
 SseListenerBuilder lastEventId(String id)                                        // initial value only; see below
 ```
@@ -202,6 +204,13 @@ Use `lastEventId(String)` — not `header(Headers.LAST_EVENT_ID, ...)` — to re
 stream after a process restart, when no in-memory record of the last received id is
 available. Once connected, the connection tracks the most recently processed event's
 `id` itself and applies it automatically to every subsequent reconnect attempt.
+
+`tag(String key, String value)` is a thin passthrough to `SseSpec#tag(String, String)`
+— applied, via the same replayed navigation template as `path`/`header`/etc., on the
+initial connection and every reconnect attempt. Since there is exactly one
+`OutboundRequest` per connection attempt, this is sufficient to carry the label through
+to `RequestCompletedEvent#tags()` / `RequestFailedEvent#tags()`; no further plumbing is
+needed in `client-sse` itself.
 
 `idleTimeout(Duration)` is a thin passthrough to `SseSpec#idleTimeout(Duration)` — its
 effective value is applied, via the same replayed navigation template as

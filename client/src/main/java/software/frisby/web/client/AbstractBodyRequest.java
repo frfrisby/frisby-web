@@ -131,6 +131,11 @@ abstract class AbstractBodyRequest<S> {
         return self();
     }
 
+    public S tag(String key, String value) {
+        state.tag(key, value);
+        return self();
+    }
+
     public S readTimeout(Duration timeout) {
         state.readTimeout(timeout);
         return self();
@@ -319,7 +324,7 @@ abstract class AbstractBodyRequest<S> {
             builder.header(Headers.CONTENT_ENCODING, compressor.encoding());
         }
 
-        return OutboundRequest.of(builder.build(), bodySnap);
+        return OutboundRequest.of(builder.build(), bodySnap, state.tags());
     }
 
     private OutboundRequest buildFormUrlEncodedRequest(URI uri, boolean acceptJson) {
@@ -345,7 +350,7 @@ abstract class AbstractBodyRequest<S> {
 
         builder.header(Headers.CONTENT_TYPE, "application/x-www-form-urlencoded");
 
-        return OutboundRequest.of(builder.build(), encodedBytes);
+        return OutboundRequest.of(builder.build(), encodedBytes, state.tags());
     }
 }
 

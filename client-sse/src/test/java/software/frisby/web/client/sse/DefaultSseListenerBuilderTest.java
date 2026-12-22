@@ -143,6 +143,34 @@ class DefaultSseListenerBuilderTest {
     }
 
     @Nested
+    class Tag {
+        @Test
+        void nullKey_throwsNullValueException() {
+            assertThrows(NullValueException.class, () -> SseListener.builder().client(client).tag(null, "v"));
+        }
+
+        @Test
+        void blankKey_throwsBlankValueException() {
+            assertThrows(BlankValueException.class, () -> SseListener.builder().client(client).tag(" ", "v"));
+        }
+
+        @Test
+        void nullValue_throwsNullValueException() {
+            assertThrows(NullValueException.class, () -> SseListener.builder().client(client).tag("k", null));
+        }
+
+        @Test
+        void blankValue_throwsBlankValueException() {
+            assertThrows(BlankValueException.class, () -> SseListener.builder().client(client).tag("k", " "));
+        }
+
+        @Test
+        void validTag_returnsBuilder() {
+            assertNotNull(SseListener.builder().client(client).tag("operation", "StreamOrders"));
+        }
+    }
+
+    @Nested
     class Cookie {
         @Test
         void validCookie_returnsBuilder() {

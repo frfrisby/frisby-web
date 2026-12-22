@@ -177,21 +177,21 @@ Obtain a builder via `Client.builder()`.
 
 Obtain a builder via `Configuration.builder()`.
 
-| Method                                | Default                            | Description                                                                                                                                                                                                                                                                                                                                                                         |
-|---------------------------------------|------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `uri(URI)`                            | — *required*                       | Base URI of the target service.  All request paths are resolved against this.                                                                                                                                                                                                                                                                                                       |
-| `connectTimeout(Duration)`            | — *required*                       | Maximum time to wait for a TCP connection.                                                                                                                                                                                                                                                                                                                                          |
-| `readTimeout(Duration)`               | — *required*                       | Maximum time to wait for a response after a request is sent.  Applies to `send(...)`/`sendAsync(...)` calls only — fully-buffered JSON bodies.  This is the connection-wide default; `GetSpec`, `PostSpec`, `PutSpec`, `PatchSpec`, `DeleteSpec`, and `HeadSpec` each also expose a `readTimeout(Duration)` per-call override.                                                      |
-| `serializer(JsonSerializer)`          | — *required*                       | JSON serializer used to serialize request bodies and deserialize response bodies.                                                                                                                                                                                                                                                                                                   |
-| `idleTimeout(Duration)`               | `readTimeout()`'s value            | Timeout for stream-producing calls only (`client.download()`, `client.sse()`) — bounds both time-to-first-byte and any subsequent post-first-byte stall with one value.  A per-call override is also available directly on the download/SSE spec.  Optional; defaults to the configured `readTimeout()` value so existing callers aren't forced to add a new required builder call. |
-| `sslContext(SSLContext)`              | JDK default                        | Custom TLS context — private CA trust store, mutual TLS client certificate, etc.                                                                                                                                                                                                                                                                                                    |
-| `redirectPolicy(HttpClient.Redirect)` | `NORMAL`                           | Whether redirects are followed automatically.  See [Response handling](#10-response-handling).                                                                                                                                                                                                                                                                                      |
-| `httpVersion(HttpClient.Version)`     | `HTTP_1_1`                         | HTTP protocol version preference.                                                                                                                                                                                                                                                                                                                                                   |
-| `decompress()`                        | off                                | Registers the built-in gzip response decompressor.  Additive — call multiple times for multiple encodings.  See [Compression](#12-compression).                                                                                                                                                                                                                                     |
-| `decompress(ContentDecompressor)`     | off                                | Registers a custom response decompressor.  Additive.                                                                                                                                                                                                                                                                                                                                |
-| `executor(ExecutorService)`           | shared default                     | Custom `ExecutorService` for the underlying `HttpClient`.  Virtual threads: `Executors.newVirtualThreadPerTaskExecutor()`.                                                                                                                                                                                                                                                          |
-| `logging(ClientLoggingConfiguration)` | 8 KB body, built-in headers masked | Controls header masking, body field redaction, and body size limits for log entries.                                                                                                                                                                                                                                                                                                |
-| `build()`                             |                                    | Returns a `Configuration` instance.                                                                                                                                                                                                                                                                                                                                                 |
+| Method                                | Default                            | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+|---------------------------------------|------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `uri(URI)`                            | — *required*                       | Base URI of the target service.  All request paths are resolved against this.                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `connectTimeout(Duration)`            | — *required*                       | Maximum time to wait for a TCP connection.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `readTimeout(Duration)`               | — *required*                       | Maximum time to wait for a response after a request is sent.  Applies to `send(...)`/`sendAsync(...)` calls only — fully-buffered JSON bodies.  For multipart `FormData` uploads on `PostSpec`/`PutSpec`/`PatchSpec`, it also bounds the time spent writing the request body (see [Multipart form-data](#multipart-form-data)).  This is the connection-wide default; `GetSpec`, `PostSpec`, `PutSpec`, `PatchSpec`, `DeleteSpec`, and `HeadSpec` each also expose a `readTimeout(Duration)` per-call override. |
+| `serializer(JsonSerializer)`          | — *required*                       | JSON serializer used to serialize request bodies and deserialize response bodies.                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `idleTimeout(Duration)`               | `readTimeout()`'s value            | Timeout for stream-producing calls only (`client.download()`, `client.sse()`) — bounds both time-to-first-byte and any subsequent post-first-byte stall with one value.  A per-call override is also available directly on the download/SSE spec.  Optional; defaults to the configured `readTimeout()` value so existing callers aren't forced to add a new required builder call.                                                                                                                             |
+| `sslContext(SSLContext)`              | JDK default                        | Custom TLS context — private CA trust store, mutual TLS client certificate, etc.                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `redirectPolicy(HttpClient.Redirect)` | `NORMAL`                           | Whether redirects are followed automatically.  See [Response handling](#10-response-handling).                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `httpVersion(HttpClient.Version)`     | `HTTP_1_1`                         | HTTP protocol version preference.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `decompress()`                        | off                                | Registers the built-in gzip response decompressor.  Additive — call multiple times for multiple encodings.  See [Compression](#12-compression).                                                                                                                                                                                                                                                                                                                                                                 |
+| `decompress(ContentDecompressor)`     | off                                | Registers a custom response decompressor.  Additive.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `executor(ExecutorService)`           | shared default                     | Custom `ExecutorService` for the underlying `HttpClient`.  Virtual threads: `Executors.newVirtualThreadPerTaskExecutor()`.                                                                                                                                                                                                                                                                                                                                                                                      |
+| `logging(ClientLoggingConfiguration)` | 8 KB body, built-in headers masked | Controls header masking, body field redaction, and body size limits for log entries.                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `build()`                             |                                    | Returns a `Configuration` instance.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 `build()` throws `IllegalStateException` if any required option is absent, and
 `DuplicateElementsException` if two registered decompressors share the same encoding token.
@@ -231,6 +231,9 @@ All specs support:
 - `security(SecurityProvider)` — per-request security override
 - `readTimeout(Duration)` — per-call override of the configured `readTimeout()` default (e.g. a
   long-polling `GET` endpoint that needs more time than the rest of the client's calls)
+- `tag(String, String)` — attaches a low-cardinality metric label to the request; additive,
+  flows through to `RequestCompletedEvent#tags()` / `RequestFailedEvent#tags()` (see
+  [Observability — ClientEventListener](#16-observability--clienteventlistener))
 
 `GET`, `HEAD`, and `DELETE` additionally support `send(GenericType<T>)` for generic
 response types.  `POST`, `PUT`, and `PATCH` also support `compress()` /
@@ -356,6 +359,15 @@ regular file, and be readable when the part is created, and must remain so for t
 lifetime of any retries. A single stream-backed part (`FormPart.file(name, stream, ...)`)
 makes the entire `FormData` ineligible, since the stream can only be read once — see
 `FormData.isReplayable()` and [Idempotency and multipart](#idempotency-and-multipart).
+
+**Large file uploads and `readTimeout`.** The JDK `HttpClient` body publisher used for
+multipart bodies streams directly from the file/stream part, so `readTimeout` bounds the
+whole exchange including the time spent writing the body — not just the time waiting for
+a response. There's no separate upload "stall" timeout; use the existing per-call
+`readTimeout(Duration)` override on `PostSpec`/`PutSpec`/`PatchSpec` to set a value
+generous enough for the endpoint's largest expected upload (it can also be computed
+dynamically, e.g. from the file size), without raising the default applied to every
+other call made through the same `Client`.
 
 ### URL-encoded form
 
@@ -764,17 +776,42 @@ Client client = Client.builder()
 | `statusCode()` | `OptionalInt`         | HTTP status code; empty for transport failures                           |
 | `latency()`    | `Duration`            | Wall-clock time from send to response (or failure)                       |
 | `exception()`  | `Optional<Throwable>` | The exception for transport or HTTP error responses; empty for successes |
+| `tags()`       | `Map<String, String>` | Caller-supplied metric labels from `tag(String, String)`; empty if none  |
 
 `RequestFailedEvent` fields:
 
-| Field            | Type                | Description                                                                  |
-|------------------|---------------------|------------------------------------------------------------------------------|
-| `method()`       | `String`            | HTTP method (`"GET"`, `"POST"`, etc.)                                        |
-| `uri()`          | `URI`               | The full request URI                                                         |
-| `statusCode()`   | `Optional<Integer>` | HTTP status code; empty for transport failures                               |
-| `latency()`      | `Duration`          | Wall-clock time from send to failure                                         |
-| `cause()`        | `Throwable`         | The exception                                                                |
-| `retryAttempt()` | `Optional<Integer>` | 1-based attempt number when in a retry context; empty when no policy applies |
+| Field            | Type                  | Description                                                                  |
+|------------------|-----------------------|------------------------------------------------------------------------------|
+| `method()`       | `String`              | HTTP method (`"GET"`, `"POST"`, etc.)                                        |
+| `uri()`          | `URI`                 | The full request URI                                                         |
+| `statusCode()`   | `Optional<Integer>`   | HTTP status code; empty for transport failures                               |
+| `latency()`      | `Duration`            | Wall-clock time from send to failure                                         |
+| `cause()`        | `Throwable`           | The exception                                                                |
+| `retryAttempt()` | `Optional<Integer>`   | 1-based attempt number when in a retry context; empty when no policy applies |
+| `tags()`         | `Map<String, String>` | Caller-supplied metric labels from `tag(String, String)`; empty if none      |
+
+### Low-cardinality metric labels via `tag(String, String)`
+
+Every verb spec (`GetSpec`, `PostSpec`, `PutSpec`, `PatchSpec`, `DeleteSpec`, `HeadSpec`,
+`DownloadSpec`, `SseSpec`) exposes `tag(String key, String value)`.  It's additive — call
+it multiple times to attach several labels — and a duplicate key overwrites the previous
+value.  This is purely a convenience for metrics publishing: rather than reverse-engineering
+an operation name from `event.uri()` (which often contains high-cardinality path
+identifiers), tag the call with a stable, low-cardinality label and read it back from
+`event.tags()`:
+
+```java
+client.get()
+        .path("/users/{id}", "id", userId)
+        .tag("operation", "GetUser")
+        .send(User.class);
+
+// In the listener:
+public void onRequestCompleted(RequestCompletedEvent event) {
+    event.tags().forEach(metrics::tag);     // e.g. tag("operation", "GetUser")
+    metrics.record(event.method(), event.statusCode().orElse(0), event.latency());
+}
+```
 
 ### `onRequestFailed` fires once per attempt when retries are configured
 

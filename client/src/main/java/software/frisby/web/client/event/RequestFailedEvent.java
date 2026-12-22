@@ -1,12 +1,16 @@
 package software.frisby.web.client.event;
 
 import software.frisby.core.validation.Durations;
+import software.frisby.core.validation.Maps;
 import software.frisby.core.validation.Numbers;
 import software.frisby.core.validation.Strings;
 import software.frisby.core.validation.Values;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.OptionalInt;
 
 /**
@@ -49,6 +53,9 @@ import java.util.OptionalInt;
  * @param cause        The exception that caused the failure.
  * @param retryAttempt The 1-based attempt number, present when the request was processed
  *                     through the retry path.  Empty when no retry context applies.
+ * @param tags         The caller-supplied {@code tag(key, value)} values attached to the
+ *                     originating request, in the order they were set.  Empty when the
+ *                     caller set none.
  * @see ClientEventListener#onRequestFailed(RequestFailedEvent)
  */
 public record RequestFailedEvent(String method,
@@ -56,7 +63,8 @@ public record RequestFailedEvent(String method,
                                  OptionalInt statusCode,
                                  Duration latency,
                                  Throwable cause,
-                                 OptionalInt retryAttempt) {
+                                 OptionalInt retryAttempt,
+                                 Map<String, String> tags) {
     /**
      * Compact constructor — validates that all fields satisfy their documented constraints.
      *
@@ -68,12 +76,15 @@ public record RequestFailedEvent(String method,
      *                     failure occurred.
      * @param cause        The exception that caused the failure; never {@code null}.
      * @param retryAttempt The 1-based retry attempt number, or empty when no retry context applies.
+     * @param tags         The caller-supplied tags; must not be {@code null}, and must
+     *                     not contain {@code null} keys or values.
      * @throws software.frisby.core.validation.BlankValueException               if {@code method} is blank.
      * @throws software.frisby.core.validation.NullValueException                if {@code uri},
      *                                                                           {@code statusCode},
      *                                                                           {@code latency},
-     *                                                                           {@code cause}, or
-     *                                                                           {@code retryAttempt}
+     *                                                                           {@code cause},
+     *                                                                           {@code retryAttempt}, or
+     *                                                                           {@code tags}
      *                                                                           is {@code null}.
      * @throws software.frisby.core.validation.DurationOutsideRangeException     if {@code latency} is negative.
      * @throws software.frisby.core.validation.NumericValueOutsideRangeException if {@code retryAttempt}
@@ -86,6 +97,7 @@ public record RequestFailedEvent(String method,
         Durations.notNegative("latency", latency);
         Values.notNull("cause", cause);
         Values.notNull("retryAttempt", retryAttempt);
+        tags = Collections.unmodifiableMap(new LinkedHashMap<>(Maps.minSize("tags", tags, 0)));
 
         if (retryAttempt.isPresent()) {
             Numbers.positive("retryAttempt", retryAttempt.getAsInt());
@@ -100,20 +112,23 @@ public record RequestFailedEvent(String method,
      * @param uri     The request URI.
      * @param latency The elapsed time before the failure occurred.
      * @param cause   The exception that caused the failure.
+     * @param tags    The caller-supplied tags attached to the originating request.
      * @return A new {@link RequestFailedEvent} with an empty {@code statusCode} and
      * empty {@code retryAttempt}.
      */
     public static RequestFailedEvent transportFailure(String method,
                                                       URI uri,
                                                       Duration latency,
-                                                      Throwable cause) {
+                                                      Throwable cause,
+                                                      Map<String, String> tags) {
         return new RequestFailedEvent(
                 method,
                 uri,
                 OptionalInt.empty(),
                 latency,
                 cause,
-                OptionalInt.empty()
+                OptionalInt.empty(),
+                tags
         );
     }
 
@@ -126,6 +141,7 @@ public record RequestFailedEvent(String method,
      * @param statusCode The HTTP response status code.
      * @param latency    The elapsed time until the failure occurred.
      * @param cause      The exception that caused the failure.
+     * @param tags       The caller-supplied tags attached to the originating request.
      * @return A new {@link RequestFailedEvent} with the given {@code statusCode} and
      * empty {@code retryAttempt}.
      */
@@ -133,14 +149,16 @@ public record RequestFailedEvent(String method,
                                                  URI uri,
                                                  int statusCode,
                                                  Duration latency,
-                                                 Throwable cause) {
+                                                 Throwable cause,
+                                                 Map<String, String> tags) {
         return new RequestFailedEvent(
                 method,
                 uri,
                 OptionalInt.of(statusCode),
                 latency,
                 cause,
-                OptionalInt.empty()
+                OptionalInt.empty(),
+                tags
         );
     }
 
@@ -161,7 +179,8 @@ public record RequestFailedEvent(String method,
                 statusCode,
                 latency,
                 cause,
-                OptionalInt.of(Numbers.positive("attempt", attempt))
+                OptionalInt.of(Numbers.positive("attempt", attempt)),
+                tags
         );
     }
 

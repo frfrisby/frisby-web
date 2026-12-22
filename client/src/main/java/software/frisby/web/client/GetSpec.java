@@ -188,6 +188,26 @@ public interface GetSpec {
     GetSpec security(SecurityProvider provider);
 
     /**
+     * Attaches a caller-supplied metric tag to this request, surfaced via {@link
+     * software.frisby.web.client.event.RequestCompletedEvent#tags()} / {@link
+     * software.frisby.web.client.event.RequestFailedEvent#tags()} on the terminal
+     * event fired for this request.
+     * <p>
+     * Intended for low-cardinality operation labels (e.g. {@code tag("operation",
+     * "ListUsers")}) that are far cheaper to key metrics on than the full request
+     * URI, which often embeds path identifiers. Calling this multiple times
+     * accumulates tags; calling it again with a key already set overwrites the
+     * previous value for that key.
+     *
+     * @param key   The tag key; must not be blank.
+     * @param value The tag value; must not be blank.
+     * @return This spec instance.
+     * @throws software.frisby.core.validation.NullValueException  if {@code key} or {@code value} is null.
+     * @throws software.frisby.core.validation.BlankValueException if {@code key} or {@code value} is blank.
+     */
+    GetSpec tag(String key, String value);
+
+    /**
      * Overrides, for this call only, the maximum time to wait for a response after
      * this request has been sent.
      * <p>

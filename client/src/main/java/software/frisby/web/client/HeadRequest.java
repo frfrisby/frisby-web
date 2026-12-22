@@ -82,6 +82,12 @@ final class HeadRequest implements HeadSpec {
     }
 
     @Override
+    public HeadSpec tag(String key, String value) {
+        state.tag(key, value);
+        return this;
+    }
+
+    @Override
     public HeadSpec readTimeout(Duration timeout) {
         state.readTimeout(timeout);
         return this;
@@ -102,7 +108,8 @@ final class HeadRequest implements HeadSpec {
                                 false,
                                 null,
                                 state.resolveReadTimeout(engine.configuration().readTimeout())
-                        )
+                        ),
+                        state.tags()
                 ),
                 RequestState.voidBodyHandler(HEAD, uri)
         );
@@ -123,7 +130,8 @@ final class HeadRequest implements HeadSpec {
                                 false,
                                 null,
                                 state.resolveReadTimeout(engine.configuration().readTimeout())
-                        )
+                        ),
+                        state.tags()
                 ),
                 RequestState.voidBodyHandler(HEAD, uri)
         );

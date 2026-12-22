@@ -302,6 +302,20 @@ public interface ServerConfigurationBuilder {
      * When this limit is reached, additional requests receive an immediate HTTP 503
      * response with a {@code Retry-After: 1} header rather than being queued or
      * dropped at the TCP level — callers receive an actionable signal.
+     * <p>
+     * This is also the primary defense against thread-pool exhaustion when a resource
+     * method is blocked on a slow downstream call (e.g. a database query with no
+     * query-level timeout of its own). No HTTP-layer mechanism — this one included —
+     * can cancel a stuck downstream call or reclaim the thread it is blocking; only
+     * the downstream client/driver (e.g. {@code Statement#setQueryTimeout(int)}, a
+     * connection-pool borrow timeout) can do that, and it should always be configured
+     * independently of this setting. What {@code maxConcurrentRequests} does provide
+     * is load-shedding: once every thread is tied up, new requests are rejected
+     * immediately with a 503 instead of queuing behind the stuck ones, so the server
+     * stays responsive to new traffic rather than drifting into a zombie state where
+     * every thread is wedged and nothing new can be accepted. Pairing this with
+     * {@link #executor(ExecutorService)} and a virtual-thread executor is recommended
+     * so blocked requests cost a cheap virtual thread rather than a platform thread.
      *
      * <pre>{@code
      * ServerConfiguration.builder()

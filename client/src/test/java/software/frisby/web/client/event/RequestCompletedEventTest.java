@@ -3,23 +3,25 @@ package software.frisby.web.client.event;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import software.frisby.core.validation.BlankValueException;
+import software.frisby.core.validation.NullMapKeyException;
+import software.frisby.core.validation.NullMapValueException;
 import software.frisby.core.validation.NullValueException;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class RequestCompletedEventTest {
     private static final URI TEST_URI = URI.create("https://api.example.com/orders/42");
-    private static final Duration LATENCY = Duration.ofMillis(42);
-
-    // -------------------------------------------------------------------------
+    private static final Duration LATENCY = Duration.ofMillis(42);    // -------------------------------------------------------------------------
     // Compact constructor validation
     // -------------------------------------------------------------------------
 
     private static RequestCompletedEvent event(int statusCode) {
-        return new RequestCompletedEvent("GET", TEST_URI, statusCode, LATENCY);
+        return new RequestCompletedEvent("GET", TEST_URI, statusCode, LATENCY, Map.of());
     }
 
     // -------------------------------------------------------------------------
@@ -32,7 +34,7 @@ class RequestCompletedEventTest {
         void nullMethod_throwsException() {
             assertThrows(
                     NullValueException.class,
-                    () -> new RequestCompletedEvent(null, TEST_URI, 200, LATENCY)
+                    () -> new RequestCompletedEvent(null, TEST_URI, 200, LATENCY, Map.of())
             );
         }
 
@@ -40,7 +42,7 @@ class RequestCompletedEventTest {
         void blankMethod_throwsException() {
             assertThrows(
                     BlankValueException.class,
-                    () -> new RequestCompletedEvent("  ", TEST_URI, 200, LATENCY)
+                    () -> new RequestCompletedEvent("  ", TEST_URI, 200, LATENCY, Map.of())
             );
         }
 
@@ -48,7 +50,7 @@ class RequestCompletedEventTest {
         void nullUri_throwsNullValueException() {
             assertThrows(
                     NullValueException.class,
-                    () -> new RequestCompletedEvent("GET", null, 200, LATENCY)
+                    () -> new RequestCompletedEvent("GET", null, 200, LATENCY, Map.of())
             );
         }
 
@@ -56,8 +58,79 @@ class RequestCompletedEventTest {
         void nullLatency_throwsNullValueException() {
             assertThrows(
                     NullValueException.class,
-                    () -> new RequestCompletedEvent("GET", TEST_URI, 200, null)
+                    () -> new RequestCompletedEvent("GET", TEST_URI, 200, null, Map.of())
             );
+        }
+
+        @Test
+        void nullTags_throwsNullValueException() {
+            assertThrows(
+                    NullValueException.class,
+                    () -> new RequestCompletedEvent("GET", TEST_URI, 200, LATENCY, null)
+            );
+        }
+
+        @Test
+        void tagsWithNullKey_throwsNullMapKeyException() {
+            Map<String, String> tags = new LinkedHashMap<>();
+            tags.put(null, "ListUsers");
+
+            assertThrows(
+                    NullMapKeyException.class,
+                    () -> new RequestCompletedEvent("GET", TEST_URI, 200, LATENCY, tags)
+            );
+        }
+
+        @Test
+        void tagsWithNullValue_throwsNullMapValueException() {
+            Map<String, String> tags = new LinkedHashMap<>();
+            tags.put("operation", null);
+
+            assertThrows(
+                    NullMapValueException.class,
+                    () -> new RequestCompletedEvent("GET", TEST_URI, 200, LATENCY, tags)
+            );
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // tags()
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class Tags {
+        @Test
+        void fourArgConstructor_tags_isEmpty() {
+            assertEquals(Map.of(), event(200).tags());
+        }
+
+        @Test
+        void fiveArgConstructor_tags_returnsSuppliedTags() {
+            RequestCompletedEvent event = new RequestCompletedEvent(
+                    "GET", TEST_URI, 200, LATENCY, Map.of("operation", "ListUsers")
+            );
+
+            assertEquals(Map.of("operation", "ListUsers"), event.tags());
+        }
+
+        @Test
+        void tags_returnsUnmodifiableMap() {
+            RequestCompletedEvent event = new RequestCompletedEvent(
+                    "GET", TEST_URI, 200, LATENCY, Map.of("operation", "ListUsers")
+            );
+
+            assertThrows(UnsupportedOperationException.class, () -> event.tags().put("team", "Acme"));
+        }
+
+        @Test
+        void mutatingSourceMapAfterConstruction_doesNotAffectEvent() {
+            Map<String, String> tags = new LinkedHashMap<>();
+            tags.put("operation", "ListUsers");
+
+            RequestCompletedEvent event = new RequestCompletedEvent("GET", TEST_URI, 200, LATENCY, tags);
+            tags.put("team", "Acme");
+
+            assertEquals(Map.of("operation", "ListUsers"), event.tags());
         }
     }
 

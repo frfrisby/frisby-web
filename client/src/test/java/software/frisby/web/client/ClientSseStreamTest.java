@@ -427,5 +427,25 @@ class ClientSseStreamTest {
             assertTrue(body.contains("auth=Bearer test-token"));
         }
     }
+
+    /**
+     * Per-request {@code tag()} — verifies the fluent method is wired through to
+     * {@link RequestState} (via {@link StreamRequestSupport}) without disrupting the
+     * normal success path. Unlike {@code header}/{@code cookie}, a tag is not sent
+     * over the wire, so there is nothing for the echo endpoint to reflect back.
+     */
+    @Test
+    void stream_tag_isAccepted() throws IOException {
+        HttpResponse<InputStream> response = client.sse()
+                .path("/sse-stream-test/{id}/echo-all", "id", "tag-test")
+                .tag("operation", "StreamNotifications")
+                .stream();
+
+        assertEquals(200, response.statusCode());
+
+        try (InputStream stream = response.body()) {
+            assertNotNull(stream);
+        }
+    }
 }
 
