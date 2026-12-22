@@ -174,6 +174,15 @@ class ServerHealthCheckTest {
 
     @Test
     void healthCheck_notLoggedAtInfo() throws Exception {
+        // Settle any trailing FINISHED-event processing (and its associated logging) from a
+        // prior test's request before opening the verifier window below. The FINISHED event
+        // fires on a server thread after the response is already flushed to the client, so a
+        // still-in-flight completion from an earlier test could otherwise log at INFO and leak
+        // into this test's (unscoped, system-wide) log counts.
+        int countBefore = eventListener.completedCount();
+        get("/ping");
+        assertEquals(countBefore + 1, eventListener.awaitCount(countBefore + 1));
+
         try (SystemLogVerifier verifier = SystemLogVerifier.builder()
                 .configure(ServerHealthCheckTest.class, System.Logger.Level.DEBUG)
                 .configure(RequestLogger.class, System.Logger.Level.INFO)
