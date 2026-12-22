@@ -214,6 +214,13 @@ public interface PutSpec {
      * {@link ClientConfiguration#readTimeout()} default applies instead. Useful when
      * this endpoint is known to be slower than the rest without forcing that longer
      * timeout onto every other call made through the same {@link Client}.
+     * <p>
+     * For large {@link FormData} file uploads, this is the knob to reach for: it
+     * bounds the entire exchange, including the time spent writing the request body,
+     * so it must cover the slowest upload you expect this call to make. Since the
+     * override is scoped to this call alone, it can be set generously (or computed
+     * dynamically, e.g. from the expected payload size) without affecting the
+     * default applied to every other request made through the same {@link Client}.
      *
      * @param timeout The read timeout to apply to this request; must not be {@code
      *                null} or negative.

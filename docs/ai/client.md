@@ -148,6 +148,20 @@ reason — e.g. a long-polling `GET` endpoint the server may hold open for up to
 seconds waiting for data, without forcing that longer timeout onto every other call made
 through the same `Client`.
 
+### Large file uploads via multipart `FormData`
+
+There is no separate upload-side watchdog or stall timeout analogous to `idleTimeout`.
+Multipart bodies (`PostSpec`/`PutSpec`/`PatchSpec` with a `FormData` body) stream
+directly from the file/stream part via the JDK `HttpClient`'s body publisher, and
+`readTimeout` bounds that entire exchange — including the time spent writing the body,
+not just the time spent waiting for a response afterward. For an endpoint expected to
+receive large uploads, set a per-call `readTimeout(Duration)` generous enough to cover
+the slowest upload it will see (it can be computed dynamically, e.g. from the known or
+expected payload size) rather than raising the connection-wide default. Because the
+override is scoped to a single call, this does not force a longer timeout onto any other
+endpoint made through the same `Client` — the exact problem with a single global,
+request-wide timeout applied uniformly to every call regardless of payload size.
+
 ---
 
 ## Logging configuration — `ClientLoggingConfiguration` / `ClientLoggingConfigurationBuilder`

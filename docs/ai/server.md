@@ -113,6 +113,21 @@ Obtain via `ServerConfiguration.builder()`.
 | `executor(ExecutorService)`                                 | Platform threads           | Pass `Executors.newVirtualThreadPerTaskExecutor()` (Java 21+) for virtual threads.                                                                                                                                                                                                                                                                                                         |
 | `stopTimeout(Duration)`                                     | immediate                  | Graceful shutdown: server waits up to this duration for in-flight requests to drain before closing connections.                                                                                                                                                                                                                                                                            |
 
+### Slow downstream calls and thread-pool exhaustion
+
+`maxConcurrentRequests` cannot cancel a resource method blocked on a slow downstream call
+(e.g. an unbounded database query) or reclaim the thread/connection it holds — only the
+downstream client/driver can do that (JDBC `Statement#setQueryTimeout(int)`, a
+connection-pool borrow timeout, etc.), and it should always be configured independently.
+What `maxConcurrentRequests` provides instead is load-shedding: once every permit is held
+— including by requests stuck on a slow downstream call — new requests get an immediate
+`503` instead of queuing behind the stuck ones, keeping the server responsive to new
+traffic rather than drifting into a fully wedged state. Pair it with a virtual-thread
+`executor()` so a blocked request costs a cheap virtual thread rather than a platform
+thread. JAX-RS's `@Suspended AsyncResponse#setTimeout(long, TimeUnit)` is an additional,
+already-available layer — it aborts the client-visible response on a deadline, but does
+not interrupt the resource method or free the thread/connection it is still blocked on.
+
 ---
 
 ## Server logging — `ServerLoggingConfiguration` / `ServerLoggingConfigurationBuilder`

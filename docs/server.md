@@ -276,6 +276,33 @@ The underlying `QueuedThreadPool` is sized at `maxConcurrentRequests + 4` to ens
 Jetty's acceptor and selector infrastructure threads are always schedulable.  The
 semaphore is the real concurrency cap; the extra headroom is invisible to application code.
 
+### Slow downstream calls and thread-pool exhaustion
+
+A resource method blocked on a slow downstream call (most commonly a database query with
+no query-level timeout of its own) ties up a thread — or, with a virtual-thread
+`executor()`, a carrier-thread-hogging unit of work — for as long as that call takes.
+Nothing on the HTTP server side, including `maxConcurrentRequests`, can cancel a stuck
+downstream call or reclaim the thread/connection it holds; only the downstream
+client/driver can do that (e.g. a JDBC `Statement#setQueryTimeout(int)`, a connection-pool
+borrow timeout, an HTTP client's own `readTimeout`). **Always set an explicit, reasonably
+short timeout at the database/downstream-client layer** — this is the only mechanism that
+actually bounds the call itself, and it protects the downstream system (e.g. the database)
+from being starved by a handful of poorly performing callers, not just this server.
+
+What `maxConcurrentRequests` *does* provide is load-shedding: once every permit is held by
+an in-flight request — including ones stuck on a slow downstream call — new requests are
+rejected immediately with a `503` rather than queuing up behind the stuck ones, so the
+server keeps responding to new traffic instead of drifting into a state where every
+thread is wedged and nothing new can be accepted. Pairing it with a virtual-thread
+`executor()` is recommended so each blocked request costs a cheap virtual thread rather
+than a scarce platform thread.
+
+JAX-RS also offers `@Suspended AsyncResponse` with its own `setTimeout(long, TimeUnit)`,
+which aborts the client-visible response after a deadline. It's useful as a safety net —
+but it only abandons the response; it does not interrupt the resource method or free the
+thread/connection the method is still blocked on. It does not substitute for a downstream
+timeout, but it is a reasonable extra layer available today.
+
 ---
 
 ## 7. SSL / TLS
