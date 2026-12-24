@@ -11,7 +11,7 @@ import java.util.concurrent.CompletableFuture;
  * Typical long-lived resource methods loop while {@link #isOpen()} remains true and call
  * {@link #send(SseEvent)} for each outbound event. Because transport state can change
  * between those two operations, callers should still handle exceptional completion from
- * {@code send(...)} (or a {@link java.util.concurrent.CompletionException} from
+ * {@code send(...)} (or a {@link java.util.concurrent.CompletionException CompletionException} from
  * {@code join()}) and terminate the stream cleanly when a send fails.
  * <p>
  * A newly built emitter always writes one leading SSE comment frame immediately —

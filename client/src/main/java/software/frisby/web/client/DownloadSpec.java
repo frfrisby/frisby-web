@@ -1,5 +1,7 @@
 package software.frisby.web.client;
 
+import software.frisby.web.client.exception.HttpRequestException;
+import software.frisby.web.client.exception.HttpResponseException;
 import software.frisby.web.client.exception.UriSyntaxException;
 import software.frisby.web.client.security.SecurityProvider;
 
@@ -225,6 +227,13 @@ public interface DownloadSpec {
      * with an {@link java.io.IOException}.
      *
      * @return The HTTP response whose body is a stream of the raw response bytes.
+     * @throws HttpResponseException if the server returns a {@code 4xx} or {@code 5xx} response.
+     * @throws HttpRequestException  if the request could not be sent or no response was received
+     *                               (e.g. a connect failure, or {@code connectTimeout}/
+     *                               {@code readTimeout} being exceeded). This is distinct from the
+     *                               stream-level idle timeout noted above, which surfaces later as
+     *                               an {@link java.io.IOException} from the stream's {@code read()}
+     *                               calls, not from this method.
      */
     HttpResponse<InputStream> stream();
 
@@ -234,6 +243,13 @@ public interface DownloadSpec {
      * <p>
      * The caller is responsible for closing the stream when the future completes. See
      * {@link #stream()} for the same idle-timeout protection this method provides.
+     * <p>
+     * If the request fails before the response is received, the returned future
+     * completes exceptionally with the same exceptions {@link #stream()} throws
+     * synchronously — {@link HttpResponseException} or {@link HttpRequestException} —
+     * wrapped in a {@link java.util.concurrent.CompletionException CompletionException} (via
+     * {@link CompletableFuture#join()}) or {@link java.util.concurrent.ExecutionException ExecutionException}
+     * (via {@link CompletableFuture#get()}).
      *
      * @return A {@link CompletableFuture} that completes with the HTTP response.
      */

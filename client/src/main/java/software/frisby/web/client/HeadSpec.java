@@ -1,5 +1,7 @@
 package software.frisby.web.client;
 
+import software.frisby.web.client.exception.HttpRequestException;
+import software.frisby.web.client.exception.HttpResponseException;
 import software.frisby.web.client.exception.UriSyntaxException;
 import software.frisby.web.client.security.SecurityProvider;
 
@@ -229,6 +231,10 @@ public interface HeadSpec {
      * The response body is always empty; inspect the response headers for metadata.
      *
      * @return The HTTP response.
+     * @throws HttpResponseException if the server returns a {@code 4xx} or {@code 5xx} response.
+     * @throws HttpRequestException  if the request could not be sent or no response was received
+     *                               (e.g. a connect failure, or {@code connectTimeout}/
+     *                               {@code readTimeout} being exceeded).
      */
     HttpResponse<Void> send();
 
@@ -243,6 +249,12 @@ public interface HeadSpec {
      *         .sendAsync()
      *         .thenAccept(response -> handleStatus(response.statusCode()));
      * }</pre>
+     * <p>
+     * If the request fails, the returned future completes exceptionally with the same
+     * exceptions {@link #send()} throws synchronously — {@link HttpResponseException} or
+     * {@link HttpRequestException} — wrapped in a {@link java.util.concurrent.CompletionException CompletionException}
+     * (via {@link CompletableFuture#join()}) or {@link java.util.concurrent.ExecutionException ExecutionException}
+     * (via {@link CompletableFuture#get()}).
      *
      * @return A {@link CompletableFuture} that completes with the HTTP response.
      */
