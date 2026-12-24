@@ -1,6 +1,6 @@
 package software.frisby.web.client;
 
-import software.frisby.web.client.exception.UriSyntaxException;
+import software.frisby.web.client.exception.*;
 import software.frisby.web.client.security.SecurityProvider;
 import software.frisby.web.serial.GenericType;
 
@@ -240,6 +240,16 @@ public interface GetSpec {
      * @return The HTTP response containing the deserialized body, or {@code null} body
      * for non-2xx responses that do not throw.
      * @throws software.frisby.core.validation.NullValueException if {@code responseType} is null.
+     * @throws HttpResponseException                              if the server returns a {@code 4xx} or
+     *                                                            {@code 5xx} response.
+     * @throws HttpRequestException                               if the request could not be sent or no
+     *                                                            response was received (e.g. a connect
+     *                                                            failure, or {@code connectTimeout}/
+     *                                                            {@code readTimeout} being exceeded).
+     * @throws ResponseDeserializationException                   if the response body could not be
+     *                                                            deserialized to {@code responseType}.
+     * @throws UnsupportedContentEncodingException                if the response's {@code Content-Encoding}
+     *                                                            has no registered decompressor.
      */
     <T> HttpResponse<T> send(Class<T> responseType);
 
@@ -262,12 +272,29 @@ public interface GetSpec {
      * @return The HTTP response containing the deserialized body, or {@code null} body
      * for non-2xx responses that do not throw.
      * @throws software.frisby.core.validation.NullValueException if {@code responseType} is null.
+     * @throws HttpResponseException                              if the server returns a {@code 4xx} or
+     *                                                            {@code 5xx} response.
+     * @throws HttpRequestException                               if the request could not be sent or no
+     *                                                            response was received (e.g. a connect
+     *                                                            failure, or {@code connectTimeout}/
+     *                                                            {@code readTimeout} being exceeded).
+     * @throws ResponseDeserializationException                   if the response body could not be
+     *                                                            deserialized to {@code responseType}.
+     * @throws UnsupportedContentEncodingException                if the response's {@code Content-Encoding}
+     *                                                            has no registered decompressor.
      */
     <T> HttpResponse<T> send(GenericType<T> responseType);
 
     /**
      * Sends the {@code GET} request asynchronously and deserializes the JSON response
      * body to the specified type.
+     * <p>
+     * If the request fails, the returned future completes exceptionally with the same
+     * exceptions {@link #send(Class)} throws synchronously — {@link HttpResponseException},
+     * {@link HttpRequestException}, {@link ResponseDeserializationException}, or
+     * {@link UnsupportedContentEncodingException} — wrapped in a
+     * {@link java.util.concurrent.CompletionException CompletionException} (via {@link CompletableFuture#join()})
+     * or {@link java.util.concurrent.ExecutionException ExecutionException} (via {@link CompletableFuture#get()}).
      *
      * @param responseType The class of the expected response body type.
      * @param <T>          The response body type.
@@ -286,6 +313,13 @@ public interface GetSpec {
      *         .sendAsync(new GenericType<List<Order>>() {})
      *         .thenAccept(response -> process(response.body()));
      * }</pre>
+     * <p>
+     * If the request fails, the returned future completes exceptionally with the same
+     * exceptions {@link #send(GenericType)} throws synchronously — {@link HttpResponseException},
+     * {@link HttpRequestException}, {@link ResponseDeserializationException}, or
+     * {@link UnsupportedContentEncodingException} — wrapped in a
+     * {@link java.util.concurrent.CompletionException CompletionException} (via {@link CompletableFuture#join()})
+     * or {@link java.util.concurrent.ExecutionException ExecutionException} (via {@link CompletableFuture#get()}).
      *
      * @param responseType The generic type token of the expected response body.
      * @param <T>          The response body type.
