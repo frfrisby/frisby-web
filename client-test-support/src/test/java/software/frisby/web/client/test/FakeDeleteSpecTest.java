@@ -44,7 +44,7 @@ class FakeDeleteSpecTest {
                 .readTimeout(Duration.ofSeconds(5));
 
         assertSame(spec, chained);
-        assertEquals("/users", spec.recordedPath());
+        assertEquals("/users", spec.recordedPath().orElseThrow());
         assertEquals(Duration.ofSeconds(5), spec.recordedReadTimeout().orElseThrow());
         assertSame(provider, spec.recordedSecurity().orElseThrow());
     }

@@ -193,7 +193,7 @@ void getUser_returnsDeserializedUser() {
     User result = new DefaultUserClient(client).getUser("42");
 
     assertEquals("Ada", result.name());
-    assertEquals("/users/{id}", spec.recordedPath());
+    assertEquals("/users/{id}", spec.recordedPath().orElseThrow());
 }
 ```
 

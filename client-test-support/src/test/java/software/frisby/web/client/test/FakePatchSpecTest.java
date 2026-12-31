@@ -48,7 +48,7 @@ class FakePatchSpecTest {
                 .readTimeout(Duration.ofSeconds(5));
 
         assertSame(spec, chained);
-        assertEquals("/records", spec.recordedPath());
+        assertEquals("/records", spec.recordedPath().orElseThrow());
         assertEquals(Duration.ofSeconds(5), spec.recordedReadTimeout().orElseThrow());
         assertSame(provider, spec.recordedSecurity().orElseThrow());
     }

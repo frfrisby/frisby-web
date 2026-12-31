@@ -50,7 +50,7 @@ class FakePostSpecTest {
                 .readTimeout(Duration.ofSeconds(5));
 
         assertSame(spec, chained);
-        assertEquals("/orders", spec.recordedPath());
+        assertEquals("/orders", spec.recordedPath().orElseThrow());
         assertEquals(Duration.ofSeconds(5), spec.recordedReadTimeout().orElseThrow());
         assertSame(provider, spec.recordedSecurity().orElseThrow());
     }

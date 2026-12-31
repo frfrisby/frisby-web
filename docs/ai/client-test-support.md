@@ -39,7 +39,7 @@ Client client = FakeClient.builder()
 
 User result = new DefaultUserClient(client).getUser("42");
 
-assertEquals("/users/{id}", spec.recordedPath());
+assertEquals("/users/{id}", spec.recordedPath().orElseThrow());
 assertEquals(User.class, spec.recordedResponseType().orElseThrow());
 ```
 
@@ -131,7 +131,7 @@ to all seven verbs:
 
 | Accessor                                          | Reflects                                                     |
 |------------------------------------------------------|------------------------------------------------------------------------------|
-| `String recordedPath()`                              | The path template from the last `path(...)` call; `null` if never called. |
+| `Optional<String> recordedPath()`                    | The path template from the last `path(...)` call; empty if never called. |
 | `List<PathParameter> recordedPathParameters()`       | Path placeholder substitutions from the last `path(...)` call.  |
 | `Map<String, List<String>> recordedParameters()`     | Query parameters recorded across every `parameter(...)` call, keyed by name. |
 | `Map<String, List<String>> recordedHeaders()`        | Request headers recorded across every `header(...)` call, keyed by name. |
@@ -329,7 +329,7 @@ void getOrder_retriesOnServiceUnavailable_thenSucceeds() {
     Order result = new DefaultOrderClient(client).getOrder("o-1");
 
     assertEquals("shipped", result.status());
-    assertEquals("/orders/{id}", spec.recordedPath());
+    assertEquals("/orders/{id}", spec.recordedPath().orElseThrow());
     assertEquals("o-1", spec.recordedPathParameters().get(0).value());
 }
 

@@ -50,7 +50,7 @@ class FakePutSpecTest {
                 .readTimeout(Duration.ofSeconds(5));
 
         assertSame(spec, chained);
-        assertEquals("/items", spec.recordedPath());
+        assertEquals("/items", spec.recordedPath().orElseThrow());
         assertEquals(Duration.ofSeconds(5), spec.recordedReadTimeout().orElseThrow());
         assertSame(provider, spec.recordedSecurity().orElseThrow());
     }

@@ -1125,7 +1125,7 @@ void getUser_returnsDeserializedUser() {
     User result = new DefaultUserClient(client).getUser("42");
 
     assertEquals(user, result);
-    assertEquals("/users/{id}", spec.recordedPath());
+    assertEquals("/users/{id}", spec.recordedPath().orElseThrow());
     assertEquals(User.class, spec.recordedResponseType().orElseThrow());
 }
 ```
@@ -1379,7 +1379,7 @@ Client fakeClient = FakeClient.builder()
 Document result = new DefaultDocumentClient(fakeClient).upload(title, tags, reportFile);
 
 assertEquals("d-1", result.id());
-assertEquals("/documents", spec.recordedPath());
+assertEquals("/documents", spec.recordedPath().orElseThrow());
 assertTrue(spec.recordedFormDataBody().isPresent());
 ```
 

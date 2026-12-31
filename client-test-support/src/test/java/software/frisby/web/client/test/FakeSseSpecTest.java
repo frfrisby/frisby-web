@@ -45,7 +45,7 @@ class FakeSseSpecTest {
                 .idleTimeout(Duration.ofSeconds(30));
 
         assertSame(spec, chained);
-        assertEquals("/events", spec.recordedPath());
+        assertEquals("/events", spec.recordedPath().orElseThrow());
         assertEquals(Duration.ofSeconds(30), spec.recordedIdleTimeout().orElseThrow());
         assertSame(provider, spec.recordedSecurity().orElseThrow());
     }

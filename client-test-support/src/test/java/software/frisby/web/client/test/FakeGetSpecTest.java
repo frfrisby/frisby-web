@@ -14,11 +14,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Verifies {@link FakeGetSpec} records every builder-chain call (including the
@@ -35,10 +31,17 @@ class FakeGetSpecTest {
 
             spec.path("/users/{id}", "id", "42");
 
-            FakeGetSpec fake = (FakeGetSpec) spec;
-            assertEquals("/users/{id}", fake.recordedPath());
+            FakeGetSpec fake = assertInstanceOf(FakeGetSpec.class, spec);
+            assertEquals("/users/{id}", fake.recordedPath().orElseThrow());
             assertEquals(1, fake.recordedPathParameters().size());
             assertEquals("id", fake.recordedPathParameters().get(0).id());
+        }
+
+        @Test
+        void path_neverCalled_returnsEmpty() {
+            FakeGetSpec spec = FakeGetSpec.builder().build();
+
+            assertFalse(spec.recordedPath().isPresent());
         }
 
         @Test
@@ -155,7 +158,8 @@ class FakeGetSpecTest {
         void send_withGenericTypeToken_recordsTokenAndReturnsResponse() {
             HttpResponse<String> response = FakeHttpResponse.<String>builder().body("hello").build();
             FakeGetSpec spec = FakeGetSpec.builder().response(response).build();
-            GenericType<String> type = new GenericType<>() {};
+            GenericType<String> type = new GenericType<>() {
+            };
 
             HttpResponse<String> result = spec.send(type);
 
@@ -193,7 +197,8 @@ class FakeGetSpecTest {
         void sendAsync_withGenericTypeToken_recordsTokenAndCompletesWithResponse() {
             HttpResponse<String> response = FakeHttpResponse.<String>builder().body("hello").build();
             FakeGetSpec spec = FakeGetSpec.builder().response(response).build();
-            GenericType<String> type = new GenericType<>() {};
+            GenericType<String> type = new GenericType<>() {
+            };
 
             CompletableFuture<HttpResponse<String>> future = spec.sendAsync(type);
 
@@ -249,7 +254,7 @@ class FakeGetSpecTest {
         void neitherConfigured_buildsSuccessfully() {
             FakeGetSpec spec = FakeGetSpec.builder().build();
 
-            assertTrue(spec instanceof GetSpec);
+            assertInstanceOf(GetSpec.class, spec);
         }
     }
 }

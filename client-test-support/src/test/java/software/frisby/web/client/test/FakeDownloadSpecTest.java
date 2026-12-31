@@ -45,7 +45,7 @@ class FakeDownloadSpecTest {
                 .idleTimeout(Duration.ofSeconds(30));
 
         assertSame(spec, chained);
-        assertEquals("/files", spec.recordedPath());
+        assertEquals("/files", spec.recordedPath().orElseThrow());
         assertEquals(Duration.ofSeconds(30), spec.recordedIdleTimeout().orElseThrow());
         assertSame(provider, spec.recordedSecurity().orElseThrow());
     }

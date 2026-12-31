@@ -32,11 +32,11 @@ abstract class AbstractFakeSpec {
      * Returns the URI path template recorded by whichever {@code path(...)} overload
      * was last called.
      *
-     * @return The recorded path template, or {@code null} if {@code path(...)} was
-     * never called.
+     * @return The recorded path template, or empty if {@code path(...)} was never
+     * called.
      */
-    public String recordedPath() {
-        return recorder.recordedPathTemplate();
+    public Optional<String> recordedPath() {
+        return Optional.ofNullable(recorder.recordedPathTemplate());
     }
 
     /**

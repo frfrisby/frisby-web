@@ -44,7 +44,7 @@ import java.util.function.Supplier;
  *
  * User result = new DefaultUserClient(client).getUser(userId);
  *
- * assertEquals("/users/{id}", spec.recordedPath());
+ * assertEquals("/users/{id}", spec.recordedPath().orElseThrow());
  * }</pre>
  *
  * @see FakeGetSpec

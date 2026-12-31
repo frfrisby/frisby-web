@@ -32,7 +32,7 @@ import java.util.concurrent.CompletableFuture;
  *
  * User result = new DefaultUserClient(client).getUser(userId);
  *
- * assertEquals("/users/{id}", spec.recordedPath());
+ * assertEquals("/users/{id}", spec.recordedPath().orElseThrow());
  * assertEquals(User.class, spec.recordedResponseType().orElseThrow());
  * }</pre>
  *
