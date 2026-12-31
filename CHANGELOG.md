@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.1](https://github.com/frfrisby/frisby-web/compare/v1.9.0...v1.9.1) (2026-12-31)
+
+
+### Documentation
+
+* **client:** Document thrown/completed-exceptionally exceptions on *Spec send/stream methods. ([#107](https://github.com/frfrisby/frisby-web/issues/107)) ([4d8e367](https://github.com/frfrisby/frisby-web/commit/4d8e367657dd7e98720aa2f97cf465c323e58900))
+* **pom:** Explain why byte-buddy-agent.version must track mockito-junit-jupiter. ([#109](https://github.com/frfrisby/frisby-web/issues/109)) ([c6849be](https://github.com/frfrisby/frisby-web/commit/c6849be64c30c179c84a3ca9ef14b55190ad6365))
+
 ## [1.9.0](https://github.com/frfrisby/frisby-web/compare/v1.8.0...v1.9.0) (2026-12-22)
 
 
