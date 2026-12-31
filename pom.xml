@@ -162,6 +162,7 @@
         <module>serial</module>
         <module>client</module>
         <module>client-sse</module>
+        <module>client-test-support</module>
         <module>basic-security</module>
         <module>oauth2-security</module>
         <module>server</module>
