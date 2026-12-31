@@ -29,7 +29,8 @@ mandatory external dependencies beyond the JDK.
 17. [Retry policy](#17-retry-policy)
 18. [TLS / custom SSLContext](#18-tls--custom-sslcontext)
 19. [Exception hierarchy](#19-exception-hierarchy)
-20. [Complete examples](#20-complete-examples)
+20. [Unit testing — client-test-support](#20-unit-testing--client-test-support)
+21. [Complete examples](#21-complete-examples)
 
 ---
 
@@ -99,11 +100,25 @@ For a ready-made Jackson-backed `JsonSerializer`, also add:
 </dependency>
 ```
 
-`JacksonSerializer` (package `software.frisby.web.serial.jackson`) is an opinionated
-out-of-the-box serializer: ISO-8601 dates, plain `BigDecimal`, `Optional` support via
-`Jdk8Module`, `JavaTimeModule` registered, and `FAIL_ON_UNKNOWN_PROPERTIES = false`.
-Use `JacksonSerializer.builder().mapper(customMapper).build()` to supply your own
-`ObjectMapper` if the defaults do not suit your needs.
+> **Note — JacksonSerializer defaults.** `JacksonSerializer` (package
+> `software.frisby.web.serial.jackson`) is an opinionated out-of-the-box serializer:
+> ISO-8601 dates, plain `BigDecimal`, `Optional` support via `Jdk8Module`,
+> `JavaTimeModule` registered, and `FAIL_ON_UNKNOWN_PROPERTIES = false`. Use
+> `JacksonSerializer.builder().mapper(customMapper).build()` to supply your own
+> `ObjectMapper` if the defaults do not suit your needs.
+
+For unit testing code that uses `Client` — no real HTTP call, no mocking framework —
+also add (test scope):
+
+```xml
+<dependency>
+    <groupId>software.frisby.web</groupId>
+    <artifactId>client-test-support</artifactId>
+    <scope>test</scope>
+</dependency>
+```
+
+See [20. Unit testing — client-test-support](#20-unit-testing--client-test-support).
 
 ---
 
@@ -1066,7 +1081,201 @@ All HTTP error exceptions extend `HttpResponseException` which provides:
 
 ---
 
-## 20. Complete examples
+## 20. Unit testing — client-test-support
+
+`software.frisby.web:client-test-support` provides handwritten fakes for `Client` and
+every `*Spec` builder it returns — `GetSpec`, `PostSpec`, `PutSpec`, `PatchSpec`,
+`DeleteSpec`, `HeadSpec`, `DownloadSpec`, and `SseSpec` — for unit testing code built on
+`client` with **no real HTTP call, no test HTTP server, and no mocking framework
+dependency**. Add it as a test-scope dependency (see
+[2. Maven dependency](#2-maven-dependency)).
+
+### Why not just mock `Client`?
+
+`Client`'s verb methods return builder interfaces (`GetSpec`, `PostSpec`, etc.) with a
+long fluent chain — mocking each one with Mockito/EasyMock requires stubbing every
+method your code under test happens to call, in the right order, returning the mock
+itself each time. `client-test-support` gives you a real (if fake) implementation of
+each interface instead: every builder-chain call is recorded, and the terminal method
+(`send(...)`, `stream()`, etc.) resolves to whatever canned `HttpResponse` or exception
+you configured up front. No stubbing boilerplate, and no mocking library on your
+classpath at all.
+
+### Quick start
+
+```java
+import software.frisby.web.client.test.FakeClient;
+import software.frisby.web.client.test.FakeGetSpec;
+import software.frisby.web.client.test.FakeHttpResponse;
+
+@Test
+void getUser_returnsDeserializedUser() {
+    User user = new User("42", "Ada");
+    FakeGetSpec spec = FakeGetSpec.builder()
+            .response(FakeHttpResponse.<User>builder()
+                    .statusCode(200)
+                    .body(user)
+                    .build())
+            .build();
+
+    Client client = FakeClient.builder()
+            .get(() -> spec)
+            .build();
+
+    User result = new DefaultUserClient(client).getUser("42");
+
+    assertEquals(user, result);
+    assertEquals("/users/{id}", spec.recordedPath());
+    assertEquals(User.class, spec.recordedResponseType().orElseThrow());
+}
+```
+
+### `FakeClient`
+
+A fake `Client` backed entirely by caller-supplied `Supplier<...Spec>`s — one per verb
+your code under test actually invokes. A supplier is called once per matching verb
+call (`client.get()`, `client.post()`, etc.), so you can return the same spec instance
+every time (to assert against after the fact) or build a fresh one per call.
+
+```java
+Client client = FakeClient.builder()
+        .get(() -> getSpec)
+        .post(() -> postSpec)
+        .put(() -> putSpec)
+        .patch(() -> patchSpec)
+        .delete(() -> deleteSpec)
+        .head(() -> headSpec)
+        .sse(() -> sseSpec)
+        .download(() -> downloadSpec)
+        .configuration(clientConfiguration)  // optional — see below
+        .build();
+```
+
+Calling a verb method with no supplier configured throws
+`UnsupportedOperationException` — a clear signal that the code under test made a call
+your test did not expect. `configuration()` likewise throws
+`UnsupportedOperationException` unless `Builder.configuration(ClientConfiguration)` was
+called; most tests that only exercise verb calls never need to configure this.
+
+### `Fake*Spec` — configuring the canned result
+
+Each `Fake*Spec` (`FakeGetSpec`, `FakePostSpec`, `FakePutSpec`, `FakePatchSpec`,
+`FakeDeleteSpec`, `FakeHeadSpec`, `FakeDownloadSpec`, `FakeSseSpec`) is built the same
+way: configure **either** a canned response **or** a canned exception — never both —
+then hand the spec to the matching `FakeClient.Builder` supplier.
+
+```java
+// Success case
+FakePostSpec spec = FakePostSpec.builder()
+        .response(FakeHttpResponse.<Order>builder()
+                .statusCode(201)
+                .body(order)
+                .build())
+        .build();
+
+// Failure case — code under test should translate this however it normally would
+FakePostSpec spec = FakePostSpec.builder()
+        .exception(new ConflictException("Order already exists."))
+        .build();
+```
+
+Leaving both unconfigured is valid — every terminal method then throws
+`UnsupportedOperationException`, which is itself sometimes exactly the test you want
+(e.g. asserting that your code never calls `send()` when validation fails first).
+Configuring both throws `TooManyFieldsException` at `build()` time.
+
+### `FakeHttpResponse<T>` — building a canned `HttpResponse`
+
+`java.net.http.HttpResponse` has no public implementation or builder usable outside the
+JDK's own `HttpClient`. `FakeHttpResponse.builder()` fills that gap:
+
+```java
+HttpResponse<User> response = FakeHttpResponse.<User>builder()
+        .statusCode(200)             // default 200
+        .header("X-Request-Id", "abc123")
+        .body(user)                  // default null
+        .build();
+
+// A redirect the client did not follow — body is absent, matching real client behavior
+HttpResponse<User> redirect = FakeHttpResponse.<User>builder()
+        .statusCode(302)
+        .header("Location", "/users/42")
+        .build();
+```
+
+`uri(URI)`, `version(HttpClient.Version)`, `request(HttpRequest)`,
+`previousResponse(HttpResponse<T>)`, and `sslSession(SSLSession)` are also available for
+tests that need to simulate a redirect chain or otherwise assert against those fields —
+most tests never need them.
+
+### `FakeExceptions` — canned exceptions from a status code
+
+Most tests know up front exactly which exception they want and can just construct it
+directly (`new NotFoundException("missing")`). For data-driven tests iterating a table
+of status codes, `FakeExceptions.forStatusCode(int)` /
+`FakeExceptions.forStatusCode(int, String body)` look up the same status-code-to-type
+mapping `client` itself uses internally, falling back to `ClientException` /
+`ServerException` for unrecognized `4xx` / `5xx` codes:
+
+```java
+FakeGetSpec spec = FakeGetSpec.builder()
+        .exception(FakeExceptions.forStatusCode(404))
+        .build();
+```
+
+### Asserting what your code sent — `recorded*` accessors
+
+Every `Fake*Spec` records each builder-chain call and exposes it back via a
+`recorded*` accessor, so you can assert your code under test built the request you
+expected:
+
+| Accessor                       | Reflects                                        |
+|----------------------------------|----------------------------------------------------------|
+| `recordedPath()`                 | The path template from the last `path(...)` call |
+| `recordedPathParameters()`       | Path placeholder substitutions                   |
+| `recordedParameters()`           | Query parameters, keyed by name                  |
+| `recordedHeaders()`              | Request headers, keyed by name                   |
+| `recordedCookies()`              | Request cookies                                  |
+| `recordedSecurity()`             | The `SecurityProvider` passed to `security(...)` |
+| `recordedTags()`                 | Tags, keyed by tag key                           |
+| `recordedReadTimeout()`          | Per-call `readTimeout(...)` (all verbs but download/SSE) |
+| `recordedIdleTimeout()`          | Per-call `idleTimeout(...)` (download/SSE only)  |
+
+`FakePostSpec`/`FakePutSpec`/`FakePatchSpec` additionally expose `recordedBody()`,
+`recordedFormUrlEncodedBody()`, `recordedCompressionRequested()`, and
+`recordedContentCompressor()` — `FakePostSpec`/`FakePutSpec` (but not `FakePatchSpec`,
+which has no `body(FormData)` overload) also expose `recordedFormDataBody()`.
+`FakeGetSpec`/`FakePostSpec`/`FakePutSpec`/`FakePatchSpec` expose
+`recordedResponseType()`/`recordedGenericResponseType()`, reflecting whichever of
+`send(Class)`/`send(GenericType)` (or their async counterparts) was invoked.
+
+### Downloads and SSE
+
+`FakeDownloadSpec` and `FakeSseSpec` resolve `stream()`/`streamAsync()` to a canned
+`HttpResponse<InputStream>` — supply any `InputStream` as the body, including one
+backed by an in-memory byte array. Use a valid stream to simulate a downloaded file
+or well-formed SSE bytes for a test's own parser, or a broken/incomplete stream for a
+negative test case:
+
+```java
+FakeSseSpec spec = FakeSseSpec.builder()
+        .response(FakeHttpResponse.<InputStream>builder()
+                .statusCode(200)
+                .body(new ByteArrayInputStream(
+                        "data: hello\n\n".getBytes(StandardCharsets.UTF_8)))
+                .build())
+        .build();
+```
+
+### Async terminal methods
+
+`sendAsync(...)`/`streamAsync()` resolve immediately against the same canned response
+or exception — a canned exception completes the returned `CompletableFuture`
+exceptionally rather than throwing synchronously, matching the real client's behavior.
+
+---
+
+## 21. Complete examples
 
 ### Retry on transient failures
 
@@ -1074,3 +1283,105 @@ All HTTP error exceptions extend `HttpResponseException` which provides:
 RetryPolicy retryPolicy = RetryPolicy.builder()
         .maxAttempts(4)
         .on(RetryOn.GATEWAY_ERRORS)
+        .on(RetryOn.TOO_MANY_REQUESTS)
+        .delay(RetryDelay.exponential(Duration.ofSeconds(1)))
+        .honorRetryAfterHeader(Duration.ofSeconds(60))
+        .build();
+
+Client client = Client.builder()
+        .configuration(c -> c
+                .uri(URI.create("https://api.example.com"))
+                .connectTimeout(Duration.ofSeconds(5))
+                .readTimeout(Duration.ofSeconds(30))
+                .serializer(JacksonSerializer.builder().build()))
+        .retryPolicy(retryPolicy)
+        .build();
+
+// A 503 or 429 response (or a gateway error) is retried automatically, up to 4 total
+// attempts, with no code at the call site needed to opt in.
+List<Order> orders = client.get()
+        .path("/orders")
+        .send(new GenericType<List<Order>>() {})
+        .body();
+```
+
+### Production-grade client — auth, compression, logging, observability
+
+```java
+JacksonSerializer serializer = JacksonSerializer.builder().build();
+
+Client client = Client.builder()
+        .configuration(c -> c
+                .uri(URI.create("https://api.example.com"))
+                .connectTimeout(Duration.ofSeconds(5))
+                .readTimeout(Duration.ofSeconds(30))
+                .serializer(serializer)
+                .decompress()                                 // gzip response decompression
+                .logging(l -> l
+                        .maxBodySize(4096)
+                        .redactHeaders("X-Api-Key")
+                        .redactFields("password", "secret")))
+        .security(BearerTokenSecurityProvider.builder()
+                .token(() -> tokenStore.currentToken())
+                .build())
+        .retryPolicy(RetryPolicy.builder()
+                .on(RetryOn.GATEWAY_ERRORS)
+                .delay(RetryDelay.exponential(Duration.ofSeconds(1)))
+                .build())
+        .eventListener(new ClientEventListener() {
+            @Override
+            public void onRequestCompleted(RequestCompletedEvent event) {
+                latency.record(event.latency());
+            }
+
+            @Override
+            public void onRequestFailed(RequestFailedEvent event) {
+                errorsByType.increment(event.cause().getClass().getSimpleName());
+            }
+        })
+        .build();
+```
+
+### Multipart file upload with JSON metadata
+
+```java
+Document document = client.post()
+        .path("/documents")
+        .body(FormData.of(
+                FormPart.json("metadata", new DocumentMetadata(title, tags)),
+                FormPart.file("file", new File("report.pdf"), MediaType.of("application/pdf"))
+        ))
+        .send(Document.class)
+        .body();
+```
+
+Both parts here are retryable: `FormPart.json(...)` is a scalar, in-memory part (always
+replayable), and `FormPart.file(name, File, ...)` reopens a fresh stream from disk on
+every attempt — so this request is eligible for automatic retry if a `RetryPolicy` is
+configured. See [9. Request bodies](#9-request-bodies) for the full `FormPart` factory
+reference, and [17. Retry policy](#17-retry-policy) for the idempotency/multipart retry
+rules.
+
+### Testing code that calls the client above
+
+```java
+FakePostSpec spec = FakePostSpec.builder()
+        .response(FakeHttpResponse.<Document>builder()
+                .statusCode(201)
+                .body(new Document("d-1", title))
+                .build())
+        .build();
+
+Client fakeClient = FakeClient.builder()
+        .post(() -> spec)
+        .build();
+
+Document result = new DefaultDocumentClient(fakeClient).upload(title, tags, reportFile);
+
+assertEquals("d-1", result.id());
+assertEquals("/documents", spec.recordedPath());
+assertTrue(spec.recordedFormDataBody().isPresent());
+```
+
+See [20. Unit testing — client-test-support](#20-unit-testing--client-test-support) for
+the full `client-test-support` reference.

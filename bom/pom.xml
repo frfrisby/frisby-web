@@ -81,6 +81,12 @@
 
             <dependency>
                 <groupId>software.frisby.web</groupId>
+                <artifactId>client-test-support</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>software.frisby.web</groupId>
                 <artifactId>basic-security</artifactId>
                 <version>${project.version}</version>
             </dependency>

@@ -30,6 +30,7 @@ SSE support is available for both client and server use cases via dedicated modu
 | `server-basic-security`  | Server-side Basic Auth authentication                                       |
 | `server-oauth2-security` | Server-side Bearer Token authentication                                     |
 | `jackson-serializer`     | Jackson-backed `JsonSerializer` with sensible defaults                      |
+| `client-test-support`    | Fakes for `Client` and its verb specs — unit test client code with no HTTP call, no mocking framework |
 
 ---
 
@@ -111,6 +112,13 @@ badge above:
     <groupId>software.frisby.web</groupId>
     <artifactId>jackson-serializer</artifactId>
 </dependency>
+
+<!-- Unit test support for Client — no real HTTP call, no mocking framework -->
+<dependency>
+    <groupId>software.frisby.web</groupId>
+    <artifactId>client-test-support</artifactId>
+    <scope>test</scope>
+</dependency>
 ```
 
 ---
@@ -159,6 +167,39 @@ client.delete()
 
 See the [full client guide](docs/client.md) for compression, authentication, async requests,
 logging, multipart upload, and more.
+
+---
+
+## Quick Start — Unit Testing `Client`
+
+```java
+import software.frisby.web.client.test.FakeClient;
+import software.frisby.web.client.test.FakeGetSpec;
+import software.frisby.web.client.test.FakeHttpResponse;
+
+@Test
+void getUser_returnsDeserializedUser() {
+    FakeGetSpec spec = FakeGetSpec.builder()
+            .response(FakeHttpResponse.<User>builder()
+                    .statusCode(200)
+                    .body(new User("42", "Ada"))
+                    .build())
+            .build();
+
+    Client client = FakeClient.builder()
+            .get(() -> spec)
+            .build();
+
+    User result = new DefaultUserClient(client).getUser("42");
+
+    assertEquals("Ada", result.name());
+    assertEquals("/users/{id}", spec.recordedPath());
+}
+```
+
+See [§20 of the client guide](docs/client.md#20-unit-testing--client-test-support) for
+the full `client-test-support` API — fakes for every verb spec, canned responses and
+exceptions, and `recorded*` assertions, with no real HTTP call or mocking framework.
 
 ---
 
@@ -240,6 +281,7 @@ defaults, and complete usage examples.
 |--------------------------------------------------|---------------------------------------------------------------------------------------------|
 | [serialization.md](docs/ai/serialization.md)     | `JsonSerializer`, `GenericType`, `JacksonSerializer`                                        |
 | [client.md](docs/ai/client.md)                   | `Client`, all verb specs, body types, compression, decompression, events, exceptions        |
+| [client-test-support.md](docs/ai/client-test-support.md) | Fakes for `Client` and its verb specs for unit testing — no HTTP call, no mocking framework |
 | [client-sse.md](docs/ai/client-sse.md)           | `SseListener`, `SseListenerBuilder`, `SseHandler`/`SseBatchHandler`, replay and backpressure |
 | [client-security.md](docs/ai/client-security.md) | `BasicSecurityProvider`, `BearerTokenSecurityProvider`, `ClientCredentialsSecurityProvider` |
 | [server.md](docs/ai/server.md)                   | `Server`, `ServerConfiguration`, static assets, CORS, health check, logging, events         |
