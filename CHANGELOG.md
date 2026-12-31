@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/frfrisby/frisby-web/compare/v1.9.1...v1.10.0) (2026-12-31)
+
+
+### Features
+
+* Add client-test-support module for unit testing Client. ([#111](https://github.com/frfrisby/frisby-web/issues/111)) ([5379a92](https://github.com/frfrisby/frisby-web/commit/5379a9255d13504c3f536f30cf6d2e03b1fed917))
+
 ## [1.9.1](https://github.com/frfrisby/frisby-web/compare/v1.9.0...v1.9.1) (2026-12-31)
 
 
