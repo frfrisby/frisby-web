@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://maven.apache.org/POM/4.0.0" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>software.frisby.web</groupId>
@@ -59,12 +60,26 @@
         <jakarta-activation.version>2.1.3</jakarta-activation.version>
 
         <!-- Jackson (jackson-serializer module) -->
-        <jackson.version>2.23.0</jackson.version>
+        <jackson.version>2.23.1</jackson.version>
 
         <!-- Test scoped dependency versions -->
         <junit.version>5.14.3</junit.version>
-        <mockito.version>5.15.2</mockito.version>
-        <byte-buddy-agent.version>1.15.11</byte-buddy-agent.version>
+        <mockito.version>5.25.0</mockito.version>
+
+        <!-- Loaded statically via -javaagent in the client module's surefire argLine
+             (see client/pom.xml) instead of letting Mockito's inline mock maker
+             self-attach it dynamically at runtime, which newer JDK releases deprecate
+             and warn against.
+
+             There is no explicit dependency declaration on byte-buddy-agent anywhere;
+             the jar only exists in the local repository because mockito-core pulls it
+             in transitively, and the surefire argLine references it by a literal
+             ${settings.localRepository}/... file path built from this property. As a
+             result, this version MUST match whatever mockito-junit-jupiter resolves,
+             or the forked test JVM will fail to start (javaagent jar not found at that
+             path). Verify with `mvn -pl client dependency:tree | grep byte-buddy`
+             whenever mockito.version changes. -->
+        <byte-buddy-agent.version>1.18.17</byte-buddy-agent.version>
 
         <!-- WireMock (used by oauth2-security integration tests) -->
         <wiremock.version>3.13.2</wiremock.version>

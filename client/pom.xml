@@ -133,8 +133,8 @@
                     <!-- Pass the test-scoped logging.properties to the forked JVM so that
                          System.Logger output (via JUL) appears on the console during test runs.
                          @{argLine} preserves the JaCoCo agent argument injected at prepare-agent.
-                         The byte-buddy-agent is loaded statically here to prevent Mockito from
-                         self-attaching it dynamically, which is deprecated in newer JDK releases. -->
+                         See the byte-buddy-agent.version property in the root pom.xml for why
+                         this -javaagent is here and the constraint on keeping its version in sync. -->
                     <argLine>@{argLine}
                         -javaagent:${settings.localRepository}/net/bytebuddy/byte-buddy-agent/${byte-buddy-agent.version}/byte-buddy-agent-${byte-buddy-agent.version}.jar
                         -Djava.util.logging.config.file=${project.build.testOutputDirectory}/logging.properties
